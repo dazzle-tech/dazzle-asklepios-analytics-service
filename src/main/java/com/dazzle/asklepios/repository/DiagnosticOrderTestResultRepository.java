@@ -20,8 +20,6 @@ public interface DiagnosticOrderTestResultRepository extends JpaRepository<Diagn
 
     List<DiagnosticOrderTestResult> findByOrderTestIdIn(List<Long> orderTestIds);
 
-    List<DiagnosticOrderTestResult> findByOrderTestIdIn(List<Long> orderTestIds);
-    List<DiagnosticOrderTestResult> findByOrderTestIdInOrderByCreatedDateDesc(List<Long> orderTestIds);
 
     @Query(value = """
     SELECT

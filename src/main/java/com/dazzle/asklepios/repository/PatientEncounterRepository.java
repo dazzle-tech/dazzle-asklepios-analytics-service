@@ -405,6 +405,4 @@ public interface PatientEncounterRepository extends JpaRepository<PatientEncount
             @Param("endDate") LocalDateTime endDate
     );
 
-    List<PatientEncounter> findByPatient_IdOrderByEncounterDateDesc(Long patientId);
-
 }
