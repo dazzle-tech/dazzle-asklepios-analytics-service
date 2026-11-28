@@ -1,3 +1,4 @@
+
 package com.dazzle.asklepios.integration.ai.controller.vm;
 
 public record PatientSpecialtyConsultationRequestVM(

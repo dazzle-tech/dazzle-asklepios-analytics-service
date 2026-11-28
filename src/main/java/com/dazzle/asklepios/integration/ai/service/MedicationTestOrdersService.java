@@ -12,6 +12,7 @@ import com.dazzle.asklepios.domain.PatientPrescriptionMedication;
 import com.dazzle.asklepios.domain.PrescriptionInstruction;
 import com.dazzle.asklepios.domain.enumeration.DiagnosisType;
 import com.dazzle.asklepios.domain.enumeration.PrescriptionInstructionsType;
+import com.dazzle.asklepios.domain.enumeration.PrescriptionStatus;
 import com.dazzle.asklepios.integration.ai.client.MedicationTestOrdersValidationClient;
 import com.dazzle.asklepios.integration.ai.client.dto.medvalidation.DiagnosisDTO;
 import com.dazzle.asklepios.integration.ai.client.dto.medvalidation.EncounterDTO;
@@ -86,7 +87,7 @@ public class MedicationTestOrdersService {
         PatientDTO patientDTO = new PatientDTO(
                 safe(patient.getMedicalRecordNumber()),
                 buildFullName(patient),
-                patient.getSexAtBirth() != null ? patient.getSexAtBirth().name() : "Unknown",
+                patient.getSexAtBirth() != null ? patient.getSexAtBirth() : "Unknown",
                 patient.getDateOfBirth() != null
                         ? patient.getDateOfBirth().toInstant().atZone(ZoneId.systemDefault()).toLocalDate().toString()
                         : ""
@@ -94,7 +95,7 @@ public class MedicationTestOrdersService {
 
         EncounterDTO encounterDTO = new EncounterDTO(
                 safe(encounter.getId()),
-                encounter.getEncounterType() != null ? encounter.getEncounterType().name() : "",
+                encounter.getEncounterType() != null ? encounter.getEncounterType() : "",
                 encounter.getEncounterDate() != null ? encounter.getEncounterDate().toString() : "",
                 encounter.getChiefComplaint(),
                 buildAge(patient.getDateOfBirth()),
@@ -102,7 +103,7 @@ public class MedicationTestOrdersService {
         );
 
         List<String> medications = prescriptionMedicationRepository
-                .findAllByPrescriptionHeaderIdOrderByIdAsc(request.prescriptionId())
+                .findAllByPrescriptionHeaderIdAndStatusNotOrderByIdAsc(request.prescriptionId(), PrescriptionStatus.CANCELLED.name())
                 .stream()
                 .map(this::formatMedication)
                 .toList();
@@ -124,7 +125,7 @@ public class MedicationTestOrdersService {
         PatientDTO patientDTO = new PatientDTO(
                 safe(patient.getMedicalRecordNumber()),
                 buildFullName(patient),
-                patient.getSexAtBirth() != null ? patient.getSexAtBirth().name() : "Unknown",
+                patient.getSexAtBirth() != null ? patient.getSexAtBirth() : "Unknown",
                 patient.getDateOfBirth() != null
                         ? patient.getDateOfBirth().toInstant().atZone(ZoneId.systemDefault()).toLocalDate().toString()
                         : ""
@@ -132,7 +133,7 @@ public class MedicationTestOrdersService {
 
         EncounterDTO encounterDTO = new EncounterDTO(
                 safe(encounter.getId()),
-                encounter.getEncounterType() != null ? encounter.getEncounterType().name() : "",
+                encounter.getEncounterType() != null ? encounter.getEncounterType() : "",
                 encounter.getEncounterDate() != null ? encounter.getEncounterDate().toString() : "",
                 encounter.getChiefComplaint(),
                 buildAge(patient.getDateOfBirth()),
@@ -165,12 +166,12 @@ public class MedicationTestOrdersService {
     }
 
     private String buildFullName(Patient patient) {
-        return List.of(
+        return java.util.stream.Stream.of(
                         patient.getFirstName(),
                         patient.getSecondName(),
                         patient.getThirdName(),
                         patient.getLastName()
-                ).stream()
+                )
                 .filter(v -> v != null && !v.isBlank())
                 .collect(Collectors.joining(" "));
     }
@@ -185,7 +186,7 @@ public class MedicationTestOrdersService {
     }
 
     private String getPrimaryDiagnosis(Long encounterId) {
-        Optional<PatientDiagnosis> diagnosis = patientDiagnosisRepository.findByEncounterIdAndType(encounterId, DiagnosisType.PRIMARY);
+        Optional<PatientDiagnosis> diagnosis = patientDiagnosisRepository.findByEncounterIdAndType(encounterId, DiagnosisType.PRIMARY.name());
         if (diagnosis.isPresent()) {
             PatientDiagnosis d = diagnosis.get();
             String code = d.getDiagnosis() != null ? d.getDiagnosis().getIcdCode() : "";
@@ -209,7 +210,7 @@ public class MedicationTestOrdersService {
         }
         String code = safe(diagnosis.getDiagnosis().getIcdCode());
         String desc = safe(diagnosis.getDiagnosis().getIcdShortDescription());
-        String type = diagnosis.getType() != null ? diagnosis.getType().name() : "";
+        String type = diagnosis.getType() != null ? diagnosis.getType() : "";
         String value = (code + "," + desc).trim();
         if (value.isBlank()) {
             return null;
@@ -218,7 +219,7 @@ public class MedicationTestOrdersService {
     }
 
     private String formatMedication(PatientPrescriptionMedication medication) {
-        String medicationName = medication.getMedications() != null ? medication.getMedications().getName() : "";
+        String medicationName = medication.getMedicationDisplayName() != null ? medication.getMedicationDisplayName() : "";
         String instruction = resolveInstruction(medication);
         ActiveIngredients activeIngredient =
                 activeIngredientsRepository.findById(medication.getActiveIngredient().getId())
@@ -238,13 +239,13 @@ public class MedicationTestOrdersService {
         if (medication == null || medication.getInstructionsType() == null) {
             return medication != null ? medication.getInstructions() : "";
         }
-        if (medication.getInstructionsType() == PrescriptionInstructionsType.MANUAL_INSTRUCTIONS) {
+        if (PrescriptionInstructionsType.MANUAL_INSTRUCTIONS.name().equals(medication.getInstructionsType())) {
             return safe(medication.getInstructions());
         }
-        if (medication.getInstructionsType() == PrescriptionInstructionsType.CUSTOM_INSTRUCTIONS) {
+        if (PrescriptionInstructionsType.CUSTOM_INSTRUCTIONS.name().equals(medication.getInstructionsType())) {
             return buildCustomInstruction(medication);
         }
-        if (medication.getInstructionsType() == PrescriptionInstructionsType.PRE_DEFINED_INSTRUCTIONS) {
+        if (PrescriptionInstructionsType.PRE_DEFINED_INSTRUCTIONS.name().equals(medication.getInstructionsType())) {
             Long id = safeParseLong(medication.getInstructions());
             if (id == null) {
                 return "";
@@ -259,7 +260,7 @@ public class MedicationTestOrdersService {
     private String buildCustomInstruction(PatientPrescriptionMedication medication) {
         StringBuilder sb = new StringBuilder();
         if (medication.getDose() != null) {
-            sb.append(medication.getDose());
+            sb.append(medication.getDose().stripTrailingZeros().toPlainString());
         }
         if (medication.getDoesUnit() != null && !medication.getDoesUnit().isBlank()) {
             if (sb.length() > 0) sb.append(" ");

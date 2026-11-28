@@ -6,6 +6,10 @@ import com.dazzle.asklepios.integration.ai.config.AiClinicalSummaryProperties;
 import com.dazzle.asklepios.integration.ai.config.AiOcrParsingProperties;
 import com.dazzle.asklepios.integration.ai.config.AiRecommendationsProperties;
 import com.dazzle.asklepios.integration.ai.config.AutoPopulationProperties;
+import com.dazzle.asklepios.integration.ai.config.ClinicalSummaryVoiceProperties;
+import com.dazzle.asklepios.integration.ai.config.ConvoVoiceAgentProperties;
+import com.dazzle.asklepios.integration.ai.config.DischargeReportProperties;
+import com.dazzle.asklepios.integration.ai.config.MedicalDocumentProcessorProperties;
 import com.dazzle.asklepios.integration.ai.config.MedicationTestOrdersValidationProperties;
 import com.dazzle.asklepios.integration.ai.config.PatientTimelineProperties;
 import jakarta.annotation.PostConstruct;
@@ -28,12 +32,16 @@ import org.springframework.core.env.Environment;
 
 
 @EnableConfigurationProperties({
-        AiOcrParsingProperties.class,
-        MedicationTestOrdersValidationProperties.class,
-        AutoPopulationProperties.class,
+        MedicationTestOrdersValidationProperties.class
+        , AiClinicalSummaryProperties.class,
+        AiRecommendationsProperties.class,
         PatientTimelineProperties.class,
-         AiClinicalSummaryProperties.class,
-        AiRecommendationsProperties.class
+        AutoPopulationProperties.class,
+        DischargeReportProperties.class,
+        AiOcrParsingProperties.class,
+        ClinicalSummaryVoiceProperties.class,
+        ConvoVoiceAgentProperties.class,
+        MedicalDocumentProcessorProperties.class
 })
 @EnableFeignClients
 @SpringBootApplication

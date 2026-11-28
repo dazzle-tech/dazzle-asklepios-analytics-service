@@ -1,6 +1,5 @@
 package com.dazzle.asklepios.integration.ai.controller;
 
-import com.dazzle.asklepios.integration.ai.client.dto.OCRParsingResponseDTO;
 import com.dazzle.asklepios.integration.ai.client.dto.PatientInfoResponseDTO;
 import com.dazzle.asklepios.integration.ai.service.OcrParsingService;
 import lombok.RequiredArgsConstructor;

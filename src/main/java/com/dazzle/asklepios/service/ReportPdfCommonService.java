@@ -52,6 +52,10 @@ public class ReportPdfCommonService {
     }
 
     public byte[] renderPdfWithChromium(String html) {
+        return renderPdfWithChromium(html, false);
+    }
+
+    public byte[] renderPdfWithChromium(String html, boolean pageNumbers) {
         try (Playwright playwright = Playwright.create()) {
 
             Browser browser = playwright.chromium().launch(
@@ -67,11 +71,20 @@ public class ReportPdfCommonService {
                             .setWaitUntil(WaitUntilState.NETWORKIDLE)
             );
 
-            byte[] pdfBytes = page.pdf(
-                    new Page.PdfOptions()
-                            .setPrintBackground(true)
-                            .setPreferCSSPageSize(true)
-            );
+            Page.PdfOptions options = new Page.PdfOptions()
+                    .setPrintBackground(true)
+                    .setPreferCSSPageSize(true);
+            if (pageNumbers) {
+                options.setDisplayHeaderFooter(true)
+                        .setHeaderTemplate("<span></span>")
+                        .setFooterTemplate(
+                                "<div style=\"font-size:8px;width:100%;text-align:center;color:#64748b;\">"
+                                        + "<span class=\"pageNumber\"></span> / <span class=\"totalPages\"></span>"
+                                        + "</div>"
+                        );
+            }
+
+            byte[] pdfBytes = page.pdf(options);
 
             browserContext.close();
             browser.close();
@@ -139,7 +152,7 @@ public class ReportPdfCommonService {
 
     public String getLogoBase64() {
         try {
-            String storageKey = repository.findByConfigKey(SystemConfigKey.SIDEBAR_LOGO)
+            String storageKey = repository.findByConfigKey(SystemConfigKey.SIDEBAR_LOGO.name())
                     .map(config -> config.getConfigValue())
                     .filter(value -> value != null && !value.isBlank())
                     .orElse(null);
@@ -155,6 +168,26 @@ public class ReportPdfCommonService {
 
         } catch (Exception e) {
             return getDefaultLogoBase64();
+        }
+    }
+
+    public String getPrescriptionStampBase64() {
+        try {
+            String storageKey = repository.findByConfigKey(SystemConfigKey.PRESCRIPTION_STAMP.name())
+                    .map(config -> config.getConfigValue())
+                    .filter(value -> value != null && !value.isBlank())
+                    .orElse(null);
+
+            if (storageKey == null) {
+                return "";
+            }
+
+            try (InputStream inputStream = new java.net.URL(publicUrl(storageKey)).openStream()) {
+                byte[] bytes = inputStream.readAllBytes();
+                return Base64.getEncoder().encodeToString(bytes);
+            }
+        } catch (Exception e) {
+            return "";
         }
     }
 
@@ -187,7 +220,7 @@ public class ReportPdfCommonService {
     }
 
     public String getPrimaryColor() {
-        return repository.findByConfigKey(SystemConfigKey.PRIMARY_COLOR)
+        return repository.findByConfigKey(SystemConfigKey.PRIMARY_COLOR.name())
                 .map(config -> config.getConfigValue())
                 .filter(value -> value != null && !value.isBlank())
                 .orElse("#001f3f");

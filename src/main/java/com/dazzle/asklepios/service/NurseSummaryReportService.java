@@ -11,7 +11,7 @@ import com.dazzle.asklepios.domain.PatientObservationsComplaints;
 import com.dazzle.asklepios.domain.PatientServiceAndProduct;
 import com.dazzle.asklepios.domain.PatientWarnings;
 import com.dazzle.asklepios.domain.VitalSigns;
-import com.dazzle.asklepios.domain.enumeration.DiagnosisType;
+import com.dazzle.asklepios.domain.enumeration.AllergenTypes;
 import com.dazzle.asklepios.domain.enumeration.EncounterVaccinationStatus;
 import com.dazzle.asklepios.domain.enumeration.PatientAllergyStatus;
 import com.dazzle.asklepios.domain.enumeration.PatientWarningStatus;
@@ -20,7 +20,6 @@ import com.dazzle.asklepios.repository.BodyMeasurementsRepository;
 import com.dazzle.asklepios.repository.EncounterVaccinationRepository;
 import com.dazzle.asklepios.repository.PainAssessmentRepository;
 import com.dazzle.asklepios.repository.PatientAllergiesRepository;
-import com.dazzle.asklepios.repository.PatientDiagnosisRepository;
 import com.dazzle.asklepios.repository.PatientEncounterRepository;
 import com.dazzle.asklepios.repository.PatientObservationsComplaintsRepository;
 import com.dazzle.asklepios.repository.PatientServiceAndProductRepository;
@@ -65,7 +64,6 @@ public class NurseSummaryReportService {
     private final EncounterVaccinationRepository encounterVaccinationRepository;
     private final PatientServiceAndProductRepository patientServiceAndProductRepository;
     private final PatientEncounterRepository encounterRepository;
-    private final PatientDiagnosisRepository patientDiagnosisRepository;
     private final PainAssessmentRepository painAssessmentRepository;
     private final ReportCommonService reportCommonService;
 
@@ -89,30 +87,15 @@ public class NurseSummaryReportService {
                 .map(this::mapObservation)
                 .orElse(null);
 
-        String primaryDiagnosis = patientDiagnosisRepository
-                .findByEncounterIdAndType(encounterId, DiagnosisType.PRIMARY)
-                .map(diag -> diag.getDiagnosis().getIcdShortDescription())
-                .orElse("Not Found");
 
-        if (observation != null) {
-            observation = new NurseSummaryObservationDTO(
-                    observation.reasonOfVisit(),
-                    observation.functionalStatus(),
-                    observation.patientConditions(),
-                    observation.cognitiveCheck(),
-                    primaryDiagnosis,
-                    null
-            );
-        } else {
-            observation = new NurseSummaryObservationDTO(
-                    null,
-                    null,
-                    null,
-                    null,
-                    primaryDiagnosis,
-                    null
-            );
-        }
+        observation = new NurseSummaryObservationDTO(
+                observation != null ? observation.reasonOfVisit() : null,
+                observation != null ? observation.functionalStatus() : null,
+                patient != null ? patient.getPatientConditions() : null,
+                observation != null ? observation.cognitiveCheck() : null,
+                null
+        );
+
 
         NurseSummaryVitalSignsDTO vitalSigns = vitalSignsRepository
                 .findFirstByEncounterIdAndIsActiveTrueOrderByCreatedDateDesc(encounterId)
@@ -137,7 +120,7 @@ public class NurseSummaryReportService {
         List<NurseSummaryAllergyDTO> allergies = patientAllergiesRepository
                 .findByEncounterIdAndStatusNotOrderByCreatedDateAsc(
                         encounterId,
-                        PatientAllergyStatus.CANCELLED
+                        PatientAllergyStatus.CANCELLED.name()
                 )
                 .stream()
                 .map(this::mapAllergy)
@@ -146,7 +129,7 @@ public class NurseSummaryReportService {
         List<NurseSummaryWarningDTO> warnings = patientWarningsRepository
                 .findByEncounterIdAndStatusNotOrderByCreatedDateAsc(
                         encounterId,
-                        PatientWarningStatus.CANCELLED
+                        PatientWarningStatus.CANCELLED.name()
                 )
                 .stream()
                 .map(this::mapWarning)
@@ -155,7 +138,7 @@ public class NurseSummaryReportService {
         List<NurseSummaryVaccinationDTO> vaccinations = encounterVaccinationRepository
                 .findByEncounterIdAndStatusNotOrderByCreatedDateAsc(
                         encounterId,
-                        EncounterVaccinationStatus.CANCELLED
+                        EncounterVaccinationStatus.CANCELLED.name()
                 )
                 .stream()
                 .map(this::mapVaccination)
@@ -199,7 +182,7 @@ public class NurseSummaryReportService {
                 patient.getMedicalRecordNumber(),
                 patient.getDateOfBirth(),
                 reportCommonService.calculateAge(patient.getDateOfBirth()),
-                patient.getSexAtBirth() != null ? patient.getSexAtBirth().name() : null
+                patient.getSexAtBirth()
         );
     }
 
@@ -213,20 +196,22 @@ public class NurseSummaryReportService {
                 ));
 
 
-        String facilityName = reportCommonService.getFacilityNameFromDepartment(freshEncounter.getDepartmentId());
-        String departmentName = reportCommonService.getDepartmentName(freshEncounter.getDepartmentId());
+        String facilityName = reportCommonService.getFacilityNameFromDepartment(freshEncounter.getDepartment().getId());
+        String departmentName = reportCommonService.getDepartmentName(freshEncounter.getDepartment().getId());
 
         return new NurseSummaryEncounterInfoDTO(
                 freshEncounter.getId(),
                 freshEncounter.getEncounterNumber(),
                 freshEncounter.getEncounterDate(),
-                freshEncounter.getEncounterReason() != null ? freshEncounter.getEncounterReason().name() : null,
-                freshEncounter.getPriorityLevel() != null ? freshEncounter.getPriorityLevel().name() : null,
-                freshEncounter.getStatus() != null ? freshEncounter.getStatus() : null,
+                freshEncounter.getEncounterReason(),
+                freshEncounter.getPriorityLevel(),
+                freshEncounter.getStatus(),
                 freshEncounter.getChiefComplaint(),
                 facilityName,
                 departmentName,
-                freshEncounter.getCreatedDate()
+                freshEncounter.getCreatedDate(),
+                freshEncounter.getHistoryOfPresentIllness(),
+                freshEncounter.getPhysicalExaminationSummery()
         );
 
 
@@ -239,7 +224,6 @@ public class NurseSummaryReportService {
                 entity.getFunctionalStatus(),
                 entity.getPatientConditions(),
                 entity.getCognitiveCheck(),
-                null,
                 null
         );
     }
@@ -268,7 +252,7 @@ public class NurseSummaryReportService {
 
     private NurseSummaryAdditionalMeasurementsDTO mapAdditionalMeasurements(AdditionalMeasurements entity) {
         return new NurseSummaryAdditionalMeasurementsDTO(
-                entity.getAgeGroup() != null ? entity.getAgeGroup().name() : null,
+                entity.getAgeGroup(),
                 entity.getHearingTest(),
                 entity.getDehydration(),
                 entity.getNasalFlaring(),
@@ -287,8 +271,8 @@ public class NurseSummaryReportService {
     private NurseSummaryAllergyDTO mapAllergy(PatientAllergies entity) {
         return new NurseSummaryAllergyDTO(
                 entity.getAllergenType(),
-                entity.getAllergen() != null ? entity.getAllergen().getName() : null,
-                entity.getSeverity() != null ? entity.getSeverity().name() : null
+                resolveAllergyName(entity),
+                entity.getSeverity()
 
         );
     }
@@ -297,13 +281,13 @@ public class NurseSummaryReportService {
         return new NurseSummaryWarningDTO(
                 reportCommonService.getLovDisplayValue(entity.getWarningType()),
                 entity.getWarning(),
-                entity.getSeverity() != null ? entity.getSeverity().name() : null,
+                entity.getSeverity(),
                 entity.getOnsetDate(),
                 entity.isByPatient(),
                 entity.getSourceOfInformation(),
                 entity.getNote(),
                 entity.getActionTaken(),
-                entity.getStatus() != null ? entity.getStatus().name() : null
+                entity.getStatus()
         );
     }
 
@@ -315,7 +299,7 @@ public class NurseSummaryReportService {
                 entity.getVaccineDoseId(),
                 entity.getVaccineLotNumber(),
                 entity.getDateAdministered(),
-                entity.getStatus() != null ? entity.getStatus().name() : null,
+                entity.getStatus(),
                 entity.getAdministeredLocation(),
                 entity.getAdministrationReactions(),
                 entity.getIsExternalFacility(),
@@ -358,8 +342,23 @@ public class NurseSummaryReportService {
                 safe(last)
         ).trim();
     }
-
     private String safe(String value) {
         return value == null ? "" : value;
+    }
+    private String resolveAllergyName(PatientAllergies allergy) {
+
+        if (allergy == null) {
+            return null;
+        }
+
+        if (AllergenTypes.MEDICATION.name().equals(allergy.getAllergenType())) {
+            return allergy.getMedicationClass() != null
+                    ? allergy.getMedicationClass().getName()
+                    : null;
+        }
+
+        return allergy.getAllergen() != null
+                ? allergy.getAllergen().getName()
+                : null;
     }
 }

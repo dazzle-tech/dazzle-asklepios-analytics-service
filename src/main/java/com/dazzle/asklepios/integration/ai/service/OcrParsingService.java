@@ -6,10 +6,8 @@ import com.dazzle.asklepios.integration.ai.client.dto.ExtractAndParseResponseDTO
 import com.dazzle.asklepios.integration.ai.client.dto.OCRParsingResponseDTO;
 import com.dazzle.asklepios.integration.ai.client.dto.PatientInfoResponseDTO;
 import com.dazzle.asklepios.integration.ai.service.mapper.ApLovMapperService;
-import com.dazzle.asklepios.integration.ai.service.mapper.AsklepiosLovCodes;
 import com.dazzle.asklepios.integration.ai.service.mapper.DateMapperService;
 import com.dazzle.asklepios.integration.ai.service.mapper.EnumMapperService;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

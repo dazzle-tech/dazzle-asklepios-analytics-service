@@ -4,21 +4,20 @@ import com.dazzle.asklepios.domain.ApLovValue;
 import com.dazzle.asklepios.domain.Department;
 import com.dazzle.asklepios.domain.Patient;
 import com.dazzle.asklepios.domain.PatientAllergies;
-import com.dazzle.asklepios.domain.PatientDiagnosis;
 import com.dazzle.asklepios.domain.PatientDocument;
 import com.dazzle.asklepios.domain.PatientEncounter;
-import com.dazzle.asklepios.domain.PatientInsurance;
 import com.dazzle.asklepios.domain.PatientPrescription;
 import com.dazzle.asklepios.domain.PatientPrescriptionMedication;
 import com.dazzle.asklepios.domain.PatientWarnings;
+import com.dazzle.asklepios.domain.Practitioner;
 import com.dazzle.asklepios.domain.PrescriptionInstruction;
+import com.dazzle.asklepios.domain.enumeration.AllergenTypes;
+import com.dazzle.asklepios.domain.enumeration.PrescriptionStatus;
 import com.dazzle.asklepios.repository.ApLovValueRepository;
 import com.dazzle.asklepios.repository.DepartmentsRepository;
-import com.dazzle.asklepios.repository.DiagnosisRepository;
 import com.dazzle.asklepios.repository.PatientAllergyRepository;
 import com.dazzle.asklepios.repository.PatientDocumentRepository;
 import com.dazzle.asklepios.repository.PatientEncounterRepository;
-import com.dazzle.asklepios.repository.PatientInsuranceRepository;
 import com.dazzle.asklepios.repository.PatientRepository;
 import com.dazzle.asklepios.repository.PatientWarningRepository;
 import com.dazzle.asklepios.repository.PrescriptionInstructionRepository;
@@ -60,13 +59,12 @@ public class PrescriptionReportService {
     private final PatientRepository patientRepository;
     private final PatientEncounterRepository encounterRepository;
     private final DepartmentsRepository departmentRepository;
-    private final DiagnosisRepository diagnosisRepository;
     private final PatientAllergyRepository patientAllergyRepository;
     private final PatientWarningRepository patientWarningRepository;
-    private final PatientInsuranceRepository patientInsuranceRepository;
     private final PatientDocumentRepository patientDocumentRepository;
     private final ApLovValueRepository apLovValueRepository;
     private final PrescriptionInstructionRepository prescriptionInstructionRepository;
+    private final ReportCommonService reportCommonService;
 
     public PrescriptionReportService(
             PrescriptionRepository prescriptionRepository,
@@ -74,23 +72,20 @@ public class PrescriptionReportService {
             PatientRepository patientRepository,
             PatientEncounterRepository encounterRepository,
             DepartmentsRepository departmentRepository,
-            DiagnosisRepository diagnosisRepository,
             PatientAllergyRepository patientAllergyRepository,
             PatientWarningRepository patientWarningRepository,
-            PatientInsuranceRepository patientInsuranceRepository,
             PatientDocumentRepository patientDocumentRepository,
             ApLovValueRepository apLovValueRepository,
-            PrescriptionInstructionRepository prescriptionInstructionRepository
+            PrescriptionInstructionRepository prescriptionInstructionRepository, ReportCommonService reportCommonService
     ) {
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionMedicationRepository = prescriptionMedicationRepository;
         this.patientRepository = patientRepository;
         this.encounterRepository = encounterRepository;
         this.departmentRepository = departmentRepository;
-        this.diagnosisRepository = diagnosisRepository;
+        this.reportCommonService = reportCommonService;
         this.patientAllergyRepository = patientAllergyRepository;
         this.patientWarningRepository = patientWarningRepository;
-        this.patientInsuranceRepository = patientInsuranceRepository;
         this.patientDocumentRepository = patientDocumentRepository;
         this.apLovValueRepository = apLovValueRepository;
         this.prescriptionInstructionRepository = prescriptionInstructionRepository;
@@ -208,7 +203,7 @@ public class PrescriptionReportService {
                 ));
 
         List<PatientPrescriptionMedication> medications =
-                Optional.ofNullable(prescriptionMedicationRepository.findAllByPrescriptionHeaderIdOrderByIdAsc(prescriptionId))
+                Optional.ofNullable(prescriptionMedicationRepository.findAllByPrescriptionHeaderIdAndStatusNotOrderByIdAsc(prescriptionId, PrescriptionStatus.CANCELLED.name()))
                         .orElse(Collections.emptyList());
 
 
@@ -220,17 +215,22 @@ public class PrescriptionReportService {
                 Optional.ofNullable(patientWarningRepository.findAllByPatientId(patient.getId()))
                         .orElse(Collections.emptyList());
 
-        PatientInsurance insuranceEntity = patientInsuranceRepository
-                .findTopByPatient_IdOrderByIdDesc(patient.getId());
-
-        String insuranceName = insuranceEntity != null && insuranceEntity.getPayor() != null
-                ? insuranceEntity.getPayor().getName()
-                : null;
 
         String patientName = ((patient.getFirstName() == null ? "" : patient.getFirstName()) + " " +
                 (patient.getLastName() == null ? "" : patient.getLastName())).trim();
 
         String age = calculateAge(patient.getDateOfBirth());
+
+        Practitioner practitioner = encounter.getPractitioner();
+
+        String practitionerName = practitioner != null
+                ? ((practitioner.getFirstName() == null ? "" : practitioner.getFirstName()) + " " +
+                (practitioner.getLastName() == null ? "" : practitioner.getLastName())).trim()
+                : null;
+
+        String practitionerSpecialty = practitioner != null
+                ? reportCommonService.formatEnum(practitioner.getSpecialty())
+                : null;
 
         String facilityName = fromDepartment.getFacility() != null
                 ? fromDepartment.getFacility().getName()
@@ -240,8 +240,8 @@ public class PrescriptionReportService {
                 .findTopByPatientIdAndIsPrimaryTrueOrderByIdDesc(patient.getId())
                 .orElse(null);
 
-        String primaryDocumentType = patientDocument != null && patientDocument.getType() != null
-                ? patientDocument.getType().name()
+        String primaryDocumentType = patientDocument != null
+                ? patientDocument.getType()
                 : null;
 
         String primaryDocumentNumber = patientDocument != null
@@ -260,8 +260,8 @@ public class PrescriptionReportService {
         List<PrescriptionAllergyDTO> allergyDTOS = allergies.stream()
                 .map(a -> new PrescriptionAllergyDTO(
                         a.getAllergenType(),
-                        a.getAllergen() != null ? a.getAllergen().getName() : null,
-                        a.getSeverity() != null ? a.getSeverity().name() : null
+                        resolveAllergyName(a),
+                        a.getSeverity()
                 ))
                 .toList();
 
@@ -269,7 +269,7 @@ public class PrescriptionReportService {
                 .map(w -> new PrescriptionWarningDTO(
                         resolveLovDisplayValue(w.getWarningType()),
                         w.getWarning(),
-                        w.getSeverity() != null ? w.getSeverity().name() : null
+                        w.getSeverity()
                 ))
                 .toList();
 
@@ -284,29 +284,43 @@ public class PrescriptionReportService {
                                 + m.getIndicationIcd().getIcdShortDescription();
                     }
 
+                    String medicationName = m.getMedicationDisplayName();
+
                     return new PrescriptionMedicationDTO(
                             m.getActiveIngredient() != null
                                     ? m.getActiveIngredient().getName()
                                     : null,
 
-                            m.getMedications() != null
-                                    ? m.getMedications().getName()
-                                    : null,
+                            medicationName,
 
                             resolveInstruction(m),
 
                             m.getDuration(),
+
+                            resolveLovDisplayValue(m.getDurationType()),
 
                             m.getNumberOfRefills() != null
                                     && m.getNumberOfRefills() > 0,
 
                             m.getNumberOfRefills(),
 
-                            resolveLovDisplayValues(m.getAdministrationInstructions()),
+                            resolveLovDisplayValues(
+                                    m.getAdministrationInstructions()
+                            ),
 
                             m.getAllowedSubstitute(),
 
-                            indication
+                            indication,
+
+                            m.getNotes(),
+
+                            m.getExtraDocumentation(),
+
+                            m.getParametersToMonitor(),
+
+                            buildRefillInterval(m),
+
+                            buildRefillsAndParameters(m)
                     );
                 })
                 .toList();
@@ -321,8 +335,11 @@ public class PrescriptionReportService {
         return new PrescriptionPrintDTO(
                 prescription.getPrescriptionNum(),
                 prescription.getCreatedDate(),
-                prescription.getUrgencyLevel() != null ? prescription.getUrgencyLevel().name() : null,
-                prescription.getCreatedBy(),
+
+                reportCommonService.getDisplayUserName(prescription.getCreatedBy()),
+                reportCommonService.getUserEmail(prescription.getCreatedBy()),
+                practitionerName,
+                practitionerSpecialty,
                 facilityName,
                 fromDepartment.getName(),
 
@@ -335,8 +352,6 @@ public class PrescriptionReportService {
                 patient.getSexAtBirth(),
                 patient.getPrimaryMobileNumber(),
                 patient.getEmail(),
-                insuranceName,
-
                 encounter.getEncounterNumber(),
                 encounter.getEncounterDate(),
                 encounter.getEncounterReason(),
@@ -362,14 +377,14 @@ public class PrescriptionReportService {
 
         return switch (medication.getInstructionsType()) {
 
-            case MANUAL_INSTRUCTIONS -> {
+            case "MANUAL_INSTRUCTIONS" -> {
                 LOG.debug("[resolveInstruction] MANUAL_INSTRUCTIONS medicationId={} result={}",
                         medication.getId(),
                         medication.getInstructions());
                 yield medication.getInstructions();
             }
 
-            case CUSTOM_INSTRUCTIONS -> {
+            case "CUSTOM_INSTRUCTIONS" -> {
                 LOG.debug("[resolveInstruction] CUSTOM_INSTRUCTIONS medicationId={}", medication.getId());
                 String result = buildCustomInstruction(medication);
                 LOG.debug("[resolveInstruction] CUSTOM_INSTRUCTIONS medicationId={} result={}",
@@ -378,7 +393,7 @@ public class PrescriptionReportService {
                 yield result;
             }
 
-            case PRE_DEFINED_INSTRUCTIONS -> {
+            case "PRE_DEFINED_INSTRUCTIONS" -> {
                 LOG.debug("[resolveInstruction] PRE_DEFINED_INSTRUCTIONS medicationId={} rawInstructions={}",
                         medication.getId(),
                         medication.getInstructions());
@@ -426,6 +441,8 @@ public class PrescriptionReportService {
 
                 yield result;
             }
+
+            default -> null;
         };
     }
 
@@ -437,7 +454,7 @@ public class PrescriptionReportService {
         if (medication.getDose() != null) {
             LOG.debug("[buildCustomInstruction] medicationId={} dose={}", medication.getId(), medication.getDose());
 
-            String dosePart = medication.getDose().toString();
+            String dosePart = medication.getDose().stripTrailingZeros().toPlainString();
 
             if (medication.getDoesUnit() != null && !medication.getDoesUnit().isBlank()) {
                 LOG.debug("[buildCustomInstruction] medicationId={} doseUnitKey={}",
@@ -546,5 +563,75 @@ public class PrescriptionReportService {
             LOG.debug("[safeParse] failed to parse value={}", value, e);
             return null;
         }
+    }
+
+    private String buildRefillInterval(PatientPrescriptionMedication medication) {
+        if (medication == null) {
+            return null;
+        }
+
+        Integer refillValue = medication.getRefillValue();
+        String refillUnitDisplay = resolveLovDisplayValue(medication.getRefillUnit());
+
+        if (refillValue == null && (refillUnitDisplay == null || refillUnitDisplay.isBlank())) {
+            return null;
+        }
+
+        if (refillValue != null && refillUnitDisplay != null && !refillUnitDisplay.isBlank()) {
+            return refillValue + " " + refillUnitDisplay;
+        }
+
+        if (refillValue != null) {
+            return String.valueOf(refillValue);
+        }
+
+        return refillUnitDisplay;
+    }
+
+    private String buildRefillsAndParameters(PatientPrescriptionMedication medication) {
+        if (medication == null) {
+            return null;
+        }
+
+        StringBuilder sb = new StringBuilder();
+
+        if (medication.getNumberOfRefills() != null) {
+            sb.append(medication.getNumberOfRefills());
+        }
+
+        String refillInterval = buildRefillInterval(medication);
+        if (refillInterval != null && !refillInterval.isBlank()) {
+            if (!sb.isEmpty()) {
+                sb.append('\n');
+            }
+            sb.append(refillInterval.trim());
+        }
+
+        if (medication.getParametersToMonitor() != null && !medication.getParametersToMonitor().isBlank()) {
+            if (!sb.isEmpty()) {
+                sb.append('\n');
+            }
+            sb.append(medication.getParametersToMonitor().trim());
+        }
+
+        String value = sb.toString().trim();
+        return value.isEmpty() ? null : value;
+    }
+
+    private String resolveAllergyName(PatientAllergies allergy) {
+
+        if (allergy == null) {
+            return null;
+        }
+
+        if (AllergenTypes.MEDICATION.name().equals(allergy.getAllergenType())) {
+            return allergy.getMedicationClass() != null
+                    ? allergy.getMedicationClass().getName()
+                    : null;
+        }
+
+        return allergy.getAllergen() != null
+                ? allergy.getAllergen().getName()
+                : null;
     }
 }

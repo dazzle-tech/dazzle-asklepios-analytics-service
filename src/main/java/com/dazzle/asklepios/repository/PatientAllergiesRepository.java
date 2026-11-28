@@ -1,7 +1,6 @@
 package com.dazzle.asklepios.repository;
 
 import com.dazzle.asklepios.domain.PatientAllergies;
-import com.dazzle.asklepios.domain.enumeration.PatientAllergyStatus;
 import io.micrometer.core.instrument.Tags;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,13 +14,20 @@ public interface PatientAllergiesRepository extends JpaRepository<PatientAllergi
 
     List<PatientAllergies> findByEncounterIdAndStatusNotOrderByCreatedDateAsc(
             Long encounterId,
-            PatientAllergyStatus status
+            String status
     );
-
-    List<PatientAllergies> findByPatientIdOrderByCreatedDateAsc(Long patientId);
     @EntityGraph(attributePaths = {"allergen","medicationClass"})
     List<PatientAllergies> findByPatientIdAndStatusNotOrderByCreatedDateAsc(
             Long patientId,
-            PatientAllergyStatus status
+            String status
     );
+
+
+    List<PatientAllergies> findByPatientIdOrderByCreatedDateAsc(Long patientId);
+
+    List<PatientAllergies> findByEncounterIdAndStatusOrderByCreatedDateAsc(
+            Long encounterId,
+            String status
+    );
+
 }

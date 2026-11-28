@@ -1,7 +1,6 @@
 package com.dazzle.asklepios.integration.ai.client.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 public record OCRParsingResponseDTO(
         @JsonAlias("Type") String type,

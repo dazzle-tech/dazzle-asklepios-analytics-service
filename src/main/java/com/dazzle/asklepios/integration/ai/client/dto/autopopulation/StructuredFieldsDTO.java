@@ -2,6 +2,7 @@ package com.dazzle.asklepios.integration.ai.client.dto.autopopulation;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.util.List;
 import java.util.Map;
 

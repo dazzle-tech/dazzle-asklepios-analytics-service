@@ -1,3 +1,4 @@
+
 package com.dazzle.asklepios.integration.ai.client.dto.recommendations;
 
 import com.fasterxml.jackson.annotation.JsonProperty;

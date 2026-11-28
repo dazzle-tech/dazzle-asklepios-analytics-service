@@ -1,13 +1,8 @@
 package com.dazzle.asklepios.domain;
 
-import com.dazzle.asklepios.domain.enumeration.Gender;
-import com.dazzle.asklepios.domain.enumeration.PreferredWayOfContact;
-import com.dazzle.asklepios.domain.enumeration.SecurityLevel;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -58,9 +53,8 @@ public class Patient extends AbstractAuditingEntity<Long> implements Serializabl
     @Column(name = "last_name", length = 100)
     private String lastName;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "sex_at_birth", length = 20)
-    private Gender sexAtBirth;
+    private String sexAtBirth;
 
     @PastOrPresent
     @Column(name = "date_of_birth")
@@ -105,12 +99,11 @@ public class Patient extends AbstractAuditingEntity<Long> implements Serializabl
     @Column(name = "receive_email")
     private Boolean receiveEmail;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "preferred_way_of_contact", length = 50)
-    private PreferredWayOfContact preferredWayOfContact;
+    private String preferredWayOfContact;
 
-    @Column(name = "native_language", length = 100)
-    private String nativeLanguage;
+    @Column(name = "preferred_language", length = 100)
+    private String preferredLanguage;
 
     @Column(name = "emergency_contact_name", length = 150)
     private String emergencyContactName;
@@ -163,21 +156,10 @@ public class Patient extends AbstractAuditingEntity<Long> implements Serializabl
     @Column(name = "is_completed_patient", nullable = false)
     private Boolean isCompletedPatient;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "security_access_level")
-    private SecurityLevel securityAccessLevel;
+    @Column(name = "blood_group", length = 20)
+    private String bloodGroup;
 
-    @AssertTrue(message = "When patient is not unknown, firstName, lastName, sexAtBirth, dateOfBirth, primaryMobileNumber and email are required")
-    public boolean isValidWhenNotUnknown() {
-        if (Boolean.TRUE.equals(isUnknown)) {
-            return true;
-        }
 
-        return firstName != null
-                && lastName != null
-                && sexAtBirth != null
-                && dateOfBirth != null
-                && primaryMobileNumber != null
-                && email != null;
-    }
+    @Column(name = "patient_conditions", columnDefinition = "text")
+    private String patientConditions;
 }

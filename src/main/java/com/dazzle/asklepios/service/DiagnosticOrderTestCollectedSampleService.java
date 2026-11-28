@@ -6,6 +6,7 @@ import com.dazzle.asklepios.domain.DiagnosticOrder;
 import com.dazzle.asklepios.domain.DiagnosticOrderTest;
 import com.dazzle.asklepios.domain.DiagnosticOrderTestCollectedSample;
 import com.dazzle.asklepios.domain.DiagnosticTest;
+import com.dazzle.asklepios.domain.Facility;
 import com.dazzle.asklepios.domain.Patient;
 import com.dazzle.asklepios.repository.ApLovValueRepository;
 import com.dazzle.asklepios.repository.DepartmentsRepository;
@@ -14,6 +15,7 @@ import com.dazzle.asklepios.repository.DiagnosticOrderTestCollectedSampleReposit
 import com.dazzle.asklepios.repository.DiagnosticOrderTestRepository;
 import com.dazzle.asklepios.repository.DiagnosticTestRepository;
 import com.dazzle.asklepios.repository.PatientRepository;
+import com.dazzle.asklepios.service.dto.DiagnosticOrderSampleLabelDTO;
 import com.dazzle.asklepios.service.dto.DiagnosticOrderTestSampleLabelDTO;
 import com.dazzle.asklepios.web.rest.errors.BadRequestAlertException;
 import org.slf4j.Logger;
@@ -22,6 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -68,7 +72,7 @@ public class DiagnosticOrderTestCollectedSampleService {
                 ));
 
         DiagnosticOrderTestCollectedSample lastSample = sampleRepository
-                .findTopByOrderTestIdOrderByCreatedDateDescIdDesc(orderTestId)
+                .findTopByOrderTestIdAndRejectedFalseOrderByCreatedDateDescIdDesc(orderTestId)
                 .orElseThrow(() -> new BadRequestAlertException(
                         "no_sample",
                         "diagnostic_order_test_collected_samples",
@@ -76,6 +80,22 @@ public class DiagnosticOrderTestCollectedSampleService {
                 ));
 
         return buildSampleLabelDto(orderTest, lastSample);
+    }
+
+    /**
+     * Same as {@link #getSampleLabel}, but returns empty instead of throwing when
+     * there's no usable collected sample (test still NEW/no sample collected yet,
+     * or its only sample was rejected). Used by bulk print flows that need to skip
+     * such tests without failing the whole batch - throwing from here would mark
+     * the caller's transaction rollback-only even if the caller catches the
+     * exception, since this bean is @Transactional too.
+     */
+    @Transactional(readOnly = true)
+    public Optional<DiagnosticOrderTestSampleLabelDTO> tryGetSampleLabel(Long orderTestId) {
+        return orderTestRepository.findById(orderTestId)
+                .flatMap(orderTest -> sampleRepository
+                        .findTopByOrderTestIdAndRejectedFalseOrderByCreatedDateDescIdDesc(orderTestId)
+                        .map(sample -> buildSampleLabelDto(orderTest, sample)));
     }
 
 
@@ -144,6 +164,8 @@ public class DiagnosticOrderTestCollectedSampleService {
         );
 
         return new DiagnosticOrderTestSampleLabelDTO(
+                sample.getId(),
+                orderTest.getOrderId(),
                 orderTest.getId(),
                 patientName,
                 facilityName,
@@ -153,7 +175,8 @@ public class DiagnosticOrderTestCollectedSampleService {
                 sample.getQuantity(),
                 sample.getUnit(),
                 sample.getExpiryDate(),
-                sourceOfSample
+                sourceOfSample,
+                orderTest.getPrintNumber()
         );
     }
     public List<DiagnosticOrderTestSampleLabelDTO> getSampleLabelsByOrderTestId(Long orderTestId) {
@@ -165,10 +188,114 @@ public class DiagnosticOrderTestCollectedSampleService {
                 ));
 
         List<DiagnosticOrderTestCollectedSample> samples =
-                sampleRepository.findAllByOrderTestIdOrderByCreatedDateDescIdDesc(orderTestId);
+                sampleRepository.findAllByOrderTestIdAndRejectedFalseOrderByCreatedDateDescIdDesc(orderTestId);
 
         return samples.stream()
                 .map(sample -> buildSampleLabelDto(orderTest, sample))
                 .toList();
+    }
+
+    public DiagnosticOrderSampleLabelDTO getOrderSampleLabel(
+            Long orderId
+    ) {
+
+        LOG.debug(
+                "[SampleLabelService] GET_ORDER_SAMPLE_LABEL - start. orderId={}",
+                orderId
+        );
+
+        if (orderId == null) {
+            throw new BadRequestAlertException(
+                    "invalid_order",
+                    "diagnostic_orders",
+                    "OrderId cannot be null"
+            );
+        }
+
+        DiagnosticOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new BadRequestAlertException(
+                        "notfound",
+                        "diagnostic_orders",
+                        "Order not found with id " + orderId
+                ));
+
+        Patient patient = patientRepository.findById(order.getPatientId())
+                .orElseThrow(() -> new BadRequestAlertException(
+                        "notfound",
+                        "patients",
+                        "Patient not found with id " + order.getPatientId()
+                ));
+
+        List<DiagnosticOrderTest> orderTests =
+                orderTestRepository.findByOrderIdOrderByIdAsc(orderId);
+
+        String facilityName = null;
+
+        if (!orderTests.isEmpty()
+                && orderTests.getFirst().getReceivedDepartmentId() != null) {
+
+            facilityName = departmentRepository
+                    .findById(orderTests.getFirst().getReceivedDepartmentId())
+                    .map(Department::getFacility)
+                    .map(Facility::getName)
+                    .orElse(null);
+        }
+
+        String patientName =
+                (
+                        (patient.getFirstName() != null
+                                ? patient.getFirstName()
+                                : "")
+                                + " "
+                                + (patient.getLastName() != null
+                                ? patient.getLastName()
+                                : "")
+                ).trim();
+
+        List<Long> testIds = orderTests.stream()
+                .filter(orderTest ->
+                        sampleRepository.existsByOrderTestId(orderTest.getId())
+                )
+                .map(DiagnosticOrderTest::getTestId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        List<String> collectedTests = diagnosticTestRepository
+                .findAllById(testIds)
+                .stream()
+                .map(this::getDisplayTestName)
+                .filter(name -> name != null && !name.isBlank())
+                .distinct()
+                .toList();
+
+        DiagnosticOrderSampleLabelDTO dto =
+                new DiagnosticOrderSampleLabelDTO(
+                        orderId,
+                        patientName,
+                        patient.getMedicalRecordNumber(),
+                        facilityName,
+                        collectedTests
+                );
+
+        LOG.debug(
+                "[SampleLabelService] GET_ORDER_SAMPLE_LABEL - completed. orderId={} testsCount={}",
+                orderId,
+                collectedTests.size()
+        );
+
+        return dto;
+    }
+    private String getDisplayTestName(
+            DiagnosticTest diagnosticTest
+    ) {
+
+        if (diagnosticTest.getShortName() != null
+                && !diagnosticTest.getShortName().isBlank()) {
+
+            return diagnosticTest.getShortName();
+        }
+
+        return "";
     }
 }

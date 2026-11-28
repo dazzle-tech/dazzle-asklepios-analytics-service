@@ -15,19 +15,11 @@ management:
     sampling:
       probability: 1.0 # report 100% of traces
 service:
-  asklepios-setup-service-url:  http://asklepiosdemo-api-setup-service:8082
-
+  asklepios-setup-service-url: http://asklepios-api-setup-service:8082
+  asklepios-patient-service-url: http://asklepios-patient-service:8080
 gateway:
-  base-url: ${GATEWAY_BASE_URL:https://asklepiosdemoapi.nereuscloud.de}
-
+  base-url: ${GATEWAY_BASE_URL:https://asklepiosapi.nereuscloud.de}
 ai:
-  ocr-parsing:
-    base-url: ${gateway.base-url}/api/ai/v1/ocr-parsing-service
-    timeout-seconds: 120
-
-  auto-population:
-    base-url: ${gateway.base-url}/api/ai/v1/auto-population
-    timeout-seconds: 500
 
   medication-test-orders-validation:
     base-url: ${gateway.base-url}/api/ai/v1/medication-test-orders-validation
@@ -41,13 +33,38 @@ ai:
     base-url: ${gateway.base-url}/api/ai/v1/clinical-recommendations
     timeout-seconds: 120
 
+  auto-population:
+    base-url: ${gateway.base-url}/api/ai/v1/auto-population
+    timeout-seconds: 500
+
+  patient-timeline:
+    base-url: ${gateway.base-url}/api/ai/v1/patient-timeline-service
+    timeout-seconds: 360
+
+  discharge-report:
+    base-url: ${gateway.base-url}/api/ai/v1/discharge-report-service
+    timeout-seconds: 360
+
+  ocr-parsing:
+    base-url: ${gateway.base-url}/api/ai/v1/ocr-parsing-service
+    timeout-seconds: 360
+
+  medical-document-processor:
+    base-url: ${gateway.base-url}/api/ai/v1/medical-document-processor
+    timeout-seconds: 360
+
   lab-interpreter:
     base-url: ${gateway.base-url}/api/ai/v1/lab-interpretation
     timeout-seconds: 120
 
-  patient-timeline:
-    base-url: ${gateway.base-url}/api/ai/v1/patient-timeline-service 
-    timeout-seconds: 360
+  clinical-summary-voice:
+    base-url: ${gateway.base-url}/api/ai/v1/clinical-summary-voice
+    timeout-seconds: 120
+
+  convo-voice-agent:
+    base-url: http://convo-voice-agent-service:8036/api/v1
+    timeout-seconds: 3000
+
 spring:
   devtools:
     restart:
@@ -115,3 +132,5 @@ analytics:
       host: localhost
       port: 5000
       ring-buffer-size: 512
+report:
+  api-base-url: ${GATEWAY_BASE_URL}

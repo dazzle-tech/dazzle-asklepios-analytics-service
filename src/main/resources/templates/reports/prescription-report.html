@@ -85,37 +85,30 @@
         <span class="info-value" th:text="${report.encounterDepartment}">OPD</span>
       </div>
 
-      <div class="info-box">
-        <span class="info-label" th:text="${labels.urgency}">Urgency</span>
-        <span class="badge-urgent" th:text="${report.urgency}">URGENT</span>
-      </div>
+
 
       <div class="info-box">
         <span class="info-label" th:text="${labels.encounterId}">Encounter ID</span>
-        <span class="info-value" th:text="'#' + ${report.encounterId}">#123</span>
+        <span class="info-value" th:text="'#' + ${report.encounterId}">_</span>
       </div>
 
       <div class="info-box no-border">
         <span class="info-label" th:text="${labels.encounterDate}">Encounter Date</span>
-        <span class="info-value" th:text="${report.encounterDateTime}">2026-03-25</span>
+        <span class="info-value" th:text="${report.encounterDateTime}">_</span>
       </div>
     </div>
 
     <div class="patient-grid grid-4">
       <div class="info-box">
         <span class="info-label" th:text="${labels.phone}">Phone</span>
-        <span class="info-value" th:text="${report.phoneNumber}">059...</span>
+        <span class="info-value" th:text="${report.phoneNumber}">...</span>
       </div>
 
       <div class="info-box">
         <span class="info-label" th:text="${labels.email}">Email</span>
-        <span class="info-value" th:text="${report.email}">email@x.com</span>
+        <span class="info-value" th:text="${report.email}">_</span>
       </div>
 
-      <div class="info-box">
-        <span class="info-label" th:text="${labels.insurance}">Insurance</span>
-        <span class="info-value" th:text="${report.insurance}">Insurance</span>
-      </div>
 
       <div class="info-box no-border">
         <span class="info-label" th:text="${labels.primaryDocument}">Primary Document</span>
@@ -124,6 +117,114 @@
           <span th:if="${report.primaryDocumentNumber != null and !#strings.isEmpty(report.primaryDocumentNumber)}"
                 th:text="' - ' + ${report.primaryDocumentNumber}"></span>
         </span>
+      </div>
+    </div>
+  </section>
+  <section class="report-section">
+    <div class="section-header">
+      <h2 class="section-title" th:text="${labels.medications}">Medications</h2>
+    </div>
+
+    <div th:if="${report.medications != null and !#lists.isEmpty(report.medications)}" class="table-container">
+      <table class="medication-table">
+        <thead>
+        <tr>
+          <th th:text="${labels.activeIngredient}">Active Ingredient</th>
+          <th th:text="${labels.medicationName}">Medication Name</th>
+          <th th:text="${labels.instructions}">Instructions</th>
+          <th th:text="${labels.duration}">Duration</th>
+          <th th:text="${labels.administrationInstructions}">Administration Instructions</th>
+          <th th:text="${labels.indication}">Indication</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="med : ${report.medications}">
+          <td class="med-name" th:text="${med.activeIngredient}">Active Ingredient</td>
+          <td class="med-name" th:text="${med.medicationName}">Medication</td>
+          <td class="med-instructions" th:text="${med.instructions}">Instructions</td>
+          <td>
+            <span th:text="${med.duration}">Duration</span>
+            <span th:if="${med.durationType != null and !#strings.isEmpty(med.durationType)}"
+                  th:text="' ' + ${med.durationType}">
+                  </span>
+          </td>
+          <td class="text-muted" th:text="${med.administrationInstructions}">Admin instruction</td>
+          <td class="text-muted" th:text="${med.indicationIcd}">Indication</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="empty-message"
+         th:if="${report.medications == null or #lists.isEmpty(report.medications)}"
+         th:text="${labels.noMedications}">
+      No active prescription medications found.
+    </div>
+  </section>
+
+  <section class="report-section medication-notes-section"
+           th:if="${medicationsWithNotes != null and !#lists.isEmpty(medicationsWithNotes)}">
+    <div class="section-header">
+      <h2 class="section-title" th:text="${labels.medicationNotesDocumentation}">
+        Medication Notes &amp; Documentation
+      </h2>
+    </div>
+
+    <div class="medication-notes-list">
+      <div class="med-notes-card"
+           th:each="med : ${medicationsWithNotes}"
+           th:with="hasNotes=${med.notes != null and !#strings.isEmpty(#strings.trim(med.notes))},
+                    hasExtra=${med.extraDocumentation != null and !#strings.isEmpty(#strings.trim(med.extraDocumentation))},
+                    hasRefillCount=${med.numberOfRefills != null},
+                    hasRefillInterval=${med.refillInterval != null and !#strings.isEmpty(#strings.trim(med.refillInterval))},
+                    hasRefills=${med.numberOfRefills != null or (med.refillInterval != null and !#strings.isEmpty(#strings.trim(med.refillInterval)))},
+                    hasParams=${med.parametersToMonitor != null and !#strings.isEmpty(#strings.trim(med.parametersToMonitor))}">
+
+        <div class="med-notes-card-header"
+             th:text="${med.medicationName != null and !#strings.isEmpty(med.medicationName)
+                        ? med.medicationName
+                        : med.activeIngredient}">
+          Medication
+        </div>
+
+        <div class="med-notes-card-body">
+          <div class="med-notes-row"
+               th:if="${hasNotes or hasExtra}">
+            <div class="med-notes-cell"
+                 th:classappend="${hasNotes and hasExtra} ? ' half' : ' full'"
+                 th:if="${hasNotes}">
+              <span class="info-label" th:text="${labels.notes}">Notes</span>
+              <div class="med-notes-value" th:text="${med.notes}"></div>
+            </div>
+
+            <div class="med-notes-cell"
+                 th:classappend="${hasNotes and hasExtra} ? ' half' : ' full'"
+                 th:if="${hasExtra}">
+              <span class="info-label" th:text="${labels.extraDocumentation}">Extra Documentation</span>
+              <div class="med-notes-value" th:text="${med.extraDocumentation}"></div>
+            </div>
+          </div>
+
+          <div class="med-notes-row med-notes-row-bottom"
+               th:if="${hasRefills or hasParams}">
+            <div class="med-notes-cell"
+                 th:classappend="${hasRefills and hasParams} ? ' half' : ' full'"
+                 th:if="${hasRefills}">
+              <span class="info-label" th:text="${labels.refills}">Refills</span>
+              <div class="med-notes-value"
+                   th:text="${hasRefillCount and hasRefillInterval
+                              ? med.numberOfRefills + ' · ' + med.refillInterval
+                              : (hasRefillCount ? med.numberOfRefills : med.refillInterval)}">0</div>
+            </div>
+
+            <div class="med-notes-cell"
+                 th:classappend="${hasRefills and hasParams} ? ' half' : ' full'"
+                 th:if="${hasParams}">
+              <span class="info-label" th:text="${labels.parametersToMonitor}">Parameters to Monitor</span>
+              <div class="med-notes-value" th:text="${med.parametersToMonitor}"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -144,20 +245,18 @@
         <div class="diagnosis-right">
           <div class="diag-info-row">
             <span class="diag-label" th:text="${labels.entryDate} + ':'">Entry Date:</span>
-            <span class="diag-date" th:text="${diag.date}">_</span>
+            <span class="diag-date"
+                  th:text="${#temporals.format(diag.date, 'dd/MM/yyyy HH:mm')}">
+</span>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="empty-message"
-         th:if="${report.diagnoses == null or #lists.isEmpty(report.diagnoses)}"
-         th:text="${labels.noDiagnoses}">
-      No clinical diagnoses recorded for this encounter.
-    </div>
+
   </section>
 
-  <section class="report-section">
+  <section class="report-section" th:if="${report.allergies != null and !#lists.isEmpty(report.allergies)}">
     <div class="section-header">
       <h2 class="section-title" th:text="${labels.allergies}">Allergies</h2>
     </div>
@@ -192,101 +291,50 @@
     </div>
   </section>
 
-  <section class="report-section">
-    <div class="section-header">
-      <h2 class="section-title" th:text="${labels.warnings}">Warnings</h2>
-    </div>
 
-    <div th:if="${report.warnings != null and !#lists.isEmpty(report.warnings)}" class="table-container">
-      <table>
-        <thead>
-        <tr>
-          <th th:text="${labels.warningType}">Warning Type</th>
-          <th th:text="${labels.warning}">Warning</th>
-          <th class="text-center" th:text="${labels.severity}">Severity</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr th:each="warning : ${report.warnings}">
-          <td class="text-muted" th:text="${warning.type}">Type</td>
-          <td th:text="${warning.warning}">Warning text</td>
-          <td class="text-center">
-            <span class="badge-severe" th:text="${warning.severity}">Severe</span>
-          </td>
-        </tr>
-        </tbody>
-      </table>
-    </div>
+  <div >
 
-    <div class="empty-message"
-         th:if="${report.warnings == null or #lists.isEmpty(report.warnings)}"
-         th:text="${labels.noWarnings}">
-      No warnings recorded.
-    </div>
-  </section>
-
-  <div class="no-page-break">
-    <section class="report-section">
-      <div class="section-header">
-        <h2 class="section-title" th:text="${labels.medications}">Medications</h2>
-      </div>
-
-      <div th:if="${report.medications != null and !#lists.isEmpty(report.medications)}" class="table-container">
-        <table class="medication-table">
-          <thead>
-          <tr>
-            <th th:text="${labels.activeIngredient}">Active Ingredient</th>
-            <th th:text="${labels.medicationName}">Medication Name</th>
-            <th th:text="${labels.instructions}">Instructions</th>
-            <th th:text="${labels.duration}">Duration</th>
-            <th class="text-center" th:text="${labels.refills}">Refills</th>
-            <th th:text="${labels.administrationInstructions}">Administration Instructions</th>
-            <th th:text="${labels.indication}">Indication</th>
-          </tr>
-          </thead>
-          <tbody>
-          <tr th:each="med : ${report.medications}">
-            <td class="med-name" th:text="${med.activeIngredient}">Active Ingredient</td>
-            <td class="med-name" th:text="${med.medicationName}">Medication</td>
-            <td class="med-instructions" th:text="${med.instructions}">Instructions</td>
-            <td th:text="${med.duration}">Duration</td>
-            <td class="text-center" th:text="${med.numberOfRefills}">0</td>
-            <td class="text-muted" th:text="${med.administrationInstructions}">Admin instruction</td>
-            <td class="text-muted" th:text="${med.indicationIcd}">Indication</td>
-          </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="empty-message"
-           th:if="${report.medications == null or #lists.isEmpty(report.medications)}"
-           th:text="${labels.noMedications}">
-        No active prescription medications found.
-      </div>
-    </section>
 
     <div class="footer">
       <div class="footer-left">
         <div class="signature-line"></div>
+        <p class="auth-name"
+           th:if="${report.practitionerName != null and !#strings.isEmpty(report.practitionerName)}"
+           th:text="${report.practitionerName}">
+          Practitioner Name
+        </p>
+        <p class="auth-sub"
+           th:if="${report.practitionerSpecialty != null and !#strings.isEmpty(report.practitionerSpecialty)}"
+           th:text="${report.practitionerSpecialty}">
+          Specialty
+        </p>
         <p class="signature-label" th:text="${labels.prescriberSignature}">
           Prescriber Signature
         </p>
       </div>
 
+      <div class="footer-center">
+        <img class="report-stamp"
+             th:if="${stamp != null and !#strings.isEmpty(stamp)}"
+             th:src="'data:image/png;base64,' + ${stamp}" />
+      </div>
+
       <div class="footer-right">
         <div class="auth-block">
-          <p class="auth-label" th:text="${labels.digitallyAuthenticatedBy}">
-            Digitally Authenticated By
-          </p>
+          <div class="signature-line"></div>
 
           <div class="verification-badge">
             <div class="auth-name" th:text="${report.prescriberName}">Prescriber Name</div>
             <div class="auth-email"
                  th:if="${report.email != null and !#strings.isEmpty(report.email)}"
-                 th:text="'<' + ${report.email} + '>'">
+                 th:text="'<' + ${report.prescriberEmail} + '>'">
               &lt;email@example.com&gt;
             </div>
           </div>
+
+          <p class="auth-label" th:text="${labels.digitallyAuthenticatedBy}">
+            Digitally Authenticated By
+          </p>
         </div>
       </div>
     </div>

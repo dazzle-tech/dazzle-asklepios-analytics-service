@@ -308,9 +308,10 @@ tr:last-child td {
     margin: 0;
     border: 2px solid #cbdff3;
     border-radius: 10px;
-    overflow: hidden;
+    overflow: visible;
     background: #ffffff;
-    page-break-inside: avoid;
+    break-inside: auto;
+    page-break-inside: auto;
 }
 
 .order-summary {
@@ -357,6 +358,15 @@ tr:last-child td {
 
 .order-test-block .table-container {
     margin: 10px;
+}
+
+thead {
+    display: table-header-group;
+}
+
+tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
 }
 
 .order-separator {

@@ -15,14 +15,20 @@ management:
 service:
   asklepios-setup-service-url: http://localhost:8082
   asklepios-gateway-service-url: http://localhost:8080
+  asklepios-patient-service-url: http://localhost:8083
 
 ai:
-  ocr-parsing:
-    base-url: http://ocr-parsing-service:8012
-    timeout-seconds: 120
 
   medication-test-orders-validation:
     base-url: http://medication-test-orders-validation-service:8006
+    timeout-seconds: 120
+
+  clinical-summary:
+    base-url: http://clinical-summary-service:8003
+    timeout-seconds: 120
+
+  recommendations:
+    base-url: http://clinical-recommendations-service:8004
     timeout-seconds: 120
 
   auto-population:
@@ -33,17 +39,31 @@ ai:
     base-url: http://patient-timeline-service:8001
     timeout-seconds: 360
 
-  clinical-summary:
-    base-url: http://clinical-summary-service:8003
-    timeout-seconds: 120
+  discharge-report:
+    base-url: http://discharge-report-service:8005
+    timeout-seconds: 360
 
-  recommendations:
-    base-url: http://clinical-recommendations-service:8004
-    timeout-seconds: 120
+  ocr-parsing:
+    base-url: http://ocr-parsing-service:8012
+    timeout-seconds: 360
+
+  medical-document-processor:
+    base-url: http://medical-document-processor-service:8029
+    timeout-seconds: 360
 
   lab-interpreter:
     base-url: http://localhost:8080/api/ai/v1/lab-interpretation
-    timeout-seconds: 120
+#    base-url: http://lab-result-interpreter-service:8003
+    timeout-seconds: 400
+
+  clinical-summary-voice:
+   base-url: http://clinical-summary-voice:8037
+   timeout-seconds: 120
+
+  convo-voice-agent:
+    base-url: http://convo-voice-agent:8036
+    timeout-seconds: 1200
+
 spring:
   devtools:
     restart:
@@ -73,6 +93,7 @@ server:
   # make sure requests the proxy uri instead of the server one
   forward-headers-strategy: framework
 analytics:
+  timezone: Asia/Gaza
   security:
     authentication:
       jwt:
@@ -100,3 +121,5 @@ analytics:
 
     springdoc:
       pre-loading-enabled: true
+report:
+  api-base-url: http://localhost:8080

@@ -7,34 +7,25 @@ springdoc:
   api-docs:
     enabled: false
 ---
+
 ai:
-  ocr-parsing:
-    base-url: localhost:8080/api/ai/v1/ocr-parsing-service
-    timeout-seconds: 120
 
   auto-population:
     base-url: http://auto-population-service:8010
     timeout-seconds: 500
 
   medication-test-orders-validation:
-    base-url: http://medication-test-orders-validation-service:8005
+    base-url: http://medication-test-orders-validation-service:8006
     timeout-seconds: 120
 
   clinical-summary:
-    base-url: http://clinical-summary-service:8009
+    base-url: http://clinical-summary-service:8003
     timeout-seconds: 120
 
   recommendations:
-    base-url: http://clinical-recommendations-service:8004
+    base-url: https://asklepiosdemo.nereuscloud.de/api/ai/v1/clinical-recommendations
     timeout-seconds: 120
 
-  lab-interpreter:
-    base-url: http://lab-interpreter-service:8010
-    timeout-seconds: 120
-
-  patient-timeline:
-    base-url: http://localhost:8001/api/v1
-    timeout-seconds: 360
 
 feign:
   circuitbreaker:
@@ -111,6 +102,10 @@ spring:
 
   application:
     name: analytics
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
   docker:
     compose:
       enabled: true

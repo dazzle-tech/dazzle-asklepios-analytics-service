@@ -1,11 +1,7 @@
 package com.dazzle.asklepios.domain;
 
-import com.dazzle.asklepios.domain.enumeration.EncounterVaccinationStatus;
-import com.dazzle.asklepios.domain.enumeration.PatientHistoryStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,7 +9,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -50,20 +45,16 @@ public class PatientProblem extends AbstractAuditingEntity<Long>
     @JoinColumn(name = "patient_id", nullable = false)
     private Patient patient;
 
-    @NotBlank
-    @Column(name = "condition", nullable = false)
+    @Column(name = "condition")
     private String condition;
 
-    @NotNull
-    @Column(name = "date_of_diagnosis", nullable = false)
+    @Column(name = "date_of_diagnosis")
     private Date dateOfDiagnosis;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "condition_status", nullable = false)
-    private EncounterVaccinationStatus conditionStatus;
+    @Column(name = "condition_status")
+    private String conditionStatus;
 
-    @NotNull
-    @Column(name = "type", nullable = false)
+    @Column(name = "type")
     private String type;
 
     @Column(name = "date_of_resolution")
@@ -76,10 +67,9 @@ public class PatientProblem extends AbstractAuditingEntity<Long>
     @Column(name = "source_of_information")
     private String sourceOfInformation;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 50)
-    @Builder.Default
-    private PatientHistoryStatus status = PatientHistoryStatus.ACTIVE;
+
+    private String status = "ACTIVE";
 
     @Column(name = "cancelled_by", length = 50)
     private String cancelledBy;
@@ -89,4 +79,7 @@ public class PatientProblem extends AbstractAuditingEntity<Long>
 
     @Column(name = "cancellation_reason", columnDefinition = "text")
     private String cancellationReason;
+    @Column(name = "patient_is_free", nullable = false)
+    @Builder.Default
+    private Boolean patientIsFree = Boolean.FALSE;
 }

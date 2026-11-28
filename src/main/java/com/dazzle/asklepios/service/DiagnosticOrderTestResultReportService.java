@@ -11,6 +11,7 @@ import com.dazzle.asklepios.domain.DiagnosticTestProfile;
 import com.dazzle.asklepios.domain.Patient;
 import com.dazzle.asklepios.domain.PatientEncounter;
 import com.dazzle.asklepios.domain.enumeration.TestResultType;
+import com.dazzle.asklepios.domain.enumeration.TestType;
 import com.dazzle.asklepios.repository.ApLovValueRepository;
 import com.dazzle.asklepios.repository.DepartmentsRepository;
 import com.dazzle.asklepios.repository.DiagnosticOrderRepository;
@@ -25,12 +26,14 @@ import com.dazzle.asklepios.service.dto.laboratory.LaboratoryOrderSectionDTO;
 import com.dazzle.asklepios.service.dto.laboratory.LaboratoryOrderTestSectionDTO;
 import com.dazzle.asklepios.service.dto.laboratory.LaboratoryResultItemDTO;
 import com.dazzle.asklepios.service.dto.laboratory.LaboratoryResultReportDTO;
+import com.dazzle.asklepios.service.dto.reports.DiagnosticResultReportDTO;
 import com.dazzle.asklepios.web.rest.errors.BadRequestAlertException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -80,7 +83,7 @@ public class DiagnosticOrderTestResultReportService {
         this.reportCommonService = reportCommonService;
     }
 
-    public LaboratoryResultReportDTO getLaboratoryResults(List<Long> resultIds, String timezone){
+    public LaboratoryResultReportDTO getLaboratoryResults(List<Long> resultIds, String timezone) {
 
         LOG.debug("[LaboratoryResultReportService] GET_LABORATORY_RESULTS_REPORT - start. resultIds={}", resultIds);
 
@@ -178,6 +181,25 @@ public class DiagnosticOrderTestResultReportService {
                 orderSections
         );
     }
+
+    public List<DiagnosticResultReportDTO> getLaboratoryResults(LocalDate startDate, LocalDate endDate) {
+     validateDates(startDate, endDate);
+        return diagnosticOrderTestResultRepository.findDiagnosticResults(
+                TestType.LABORATORY.name(),
+                startDate,
+                endDate
+        );
+    }
+
+    public List<DiagnosticResultReportDTO> getRadiologyResults(LocalDate startDate, LocalDate endDate) {
+       validateDates(startDate, endDate);
+        return diagnosticOrderTestResultRepository.findDiagnosticResults(
+                TestType.RADIOLOGY.name(),
+                startDate,
+                endDate
+        );
+    }
+
 
     private Long resolveSinglePatientId(Map<Long, DiagnosticOrder> orderMap) {
         List<Long> patientIds = orderMap.values().stream()
@@ -286,6 +308,7 @@ public class DiagnosticOrderTestResultReportService {
             String categoryName,
             String timezone
     ) {
+
         DiagnosticTestProfile testProfile = diagnosticTestProfileRepository.findById(result.getProfileTestId())
                 .orElseThrow(() -> new BadRequestAlertException(
                         "notfound",
@@ -294,32 +317,79 @@ public class DiagnosticOrderTestResultReportService {
                 ));
 
         String normalRangeValue =
-                testProfile.getResultType() == TestResultType.LOV
+                TestResultType.LOV.name().equals(testProfile.getResultType())
                         ? apLovValueRepository.findById(String.valueOf(result.getNormalRangeValue()))
                         .map(ApLovValue::getLovDisplayVale)
                         .orElse(result.getNormalRangeValue())
                         : result.getNormalRangeValue();
 
-        String resultValue =
-                testProfile.getResultType() == TestResultType.LOV
-                        ? apLovValueRepository.findById(String.valueOf(result.getResultValueText()))
-                        .map(ApLovValue::getLovDisplayVale)
-                        .orElse(result.getResultValueText())
-                        : result.getResultValueNumber() != null
-                        ? result.getResultValueNumber().toString()
-                        : result.getResultValueText();
+        String resultValue;
+
+        if (TestResultType.LOV.name().equals(testProfile.getResultType())) {
+
+            resultValue = apLovValueRepository
+                    .findById(String.valueOf(result.getResultValueText()))
+                    .map(ApLovValue::getLovDisplayVale)
+                    .orElse(result.getResultValueText());
+
+        } else if (TestResultType.TEXT.name().equals(testProfile.getResultType())) {
+
+            resultValue = result.getResultValueText();
+
+        } else {
+
+            resultValue =
+                    result.getResultValueNumber() != null
+                            ? result.getResultValueNumber().toString()
+                            : "";
+        }
+
+        String unit =
+                TestResultType.NUMBER.name().equals(testProfile.getResultType())
+                        ? reportCommonService.getLovDisplayValue(
+                        String.valueOf(testProfile.getResultUnit())
+                )
+                        : null;
 
         return new LaboratoryResultItemDTO(
                 reportCommonService.formatDateTime(result.getCreatedDate(), timezone),
                 normalRangeValue,
                 categoryName,
                 testProfile.getName(),
-
                 resultValue,
-                reportCommonService.getLovDisplayValue(String.valueOf(testProfile.getResultUnit())),
+                unit,
                 result.getMarker(),
                 reportCommonService.formatDateTime(result.getReviewDate(), timezone),
                 reportCommonService.getDisplayUserName(result.getReviewBy())
         );
     }
+    // =========================================================
+    // VALIDATION
+    // =========================================================
+
+    private void validateDates(LocalDate startDate, LocalDate endDate) {
+
+        if (startDate == null) {
+
+            throw new BadRequestAlertException(
+                    "startDate is required", "AnalyticsKpiService", "startDate.required"
+            );
+        }
+
+        if (endDate == null) {
+
+            throw new BadRequestAlertException(
+                    "endDate is required", "AnalyticsKpiService", "endDate.required"
+            );
+        }
+
+        if (endDate.isBefore(startDate)) {
+
+            throw new BadRequestAlertException(
+                    "endDate must be greater than or equal to startDate", "AnalyticsKpiService", "endDate.before.startDate"
+            );
+        }
+    }
+
+
 }

@@ -4,8 +4,9 @@ import feign.Logger;
 import feign.Request;
 import feign.codec.Encoder;
 import feign.form.spring.SpringFormEncoder;
-import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
+
+import java.util.concurrent.TimeUnit;
 
 public class OcrParsingFeignConfig {
 

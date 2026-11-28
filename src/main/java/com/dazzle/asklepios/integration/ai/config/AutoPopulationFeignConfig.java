@@ -2,8 +2,9 @@ package com.dazzle.asklepios.integration.ai.config;
 
 import feign.Logger;
 import feign.Request;
-import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
+
+import java.util.concurrent.TimeUnit;
 
 public class AutoPopulationFeignConfig {
 
