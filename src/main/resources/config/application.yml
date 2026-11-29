@@ -10,10 +10,6 @@ springdoc:
 
 ai:
 
-  auto-population:
-    base-url: http://auto-population-service:8010
-    timeout-seconds: 500
-
   medication-test-orders-validation:
     base-url: http://medication-test-orders-validation-service:8006
     timeout-seconds: 120

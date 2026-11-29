@@ -80,6 +80,7 @@ public class VisitReportService {
     private final ReportCommonService reportCommonService;
 
     private final PatientProcedureRepository patientProcedureRepository;
+    private final ProcedureRepository procedureRepository;
     private final PrescriptionMedicationRepository prescriptionMedicationRepository;
     private final PrescriptionInstructionRepository prescriptionInstructionRepository;
     private final PatientPrescriptionRepository patientPrescriptionRepository;

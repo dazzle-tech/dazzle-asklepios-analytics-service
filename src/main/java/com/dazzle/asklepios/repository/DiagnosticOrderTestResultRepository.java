@@ -140,4 +140,3 @@ public interface DiagnosticOrderTestResultRepository extends JpaRepository<Diagn
             String status
     );
 }
-
