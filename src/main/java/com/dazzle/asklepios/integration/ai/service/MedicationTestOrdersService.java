@@ -241,10 +241,7 @@ public class MedicationTestOrdersService {
 
     // The AI accepts any value but rejects blank required fields; criticality is optional in our form
     private AllergyDTO toAllergyDTO(PatientAllergies allergy, Map<String, String> lovNames) {
-        String name = allergy.getAllergenName();
-        if ((name == null || name.isBlank()) && allergy.getAllergen() != null) {
-            name = allergy.getAllergen().getName();
-        }
+        String name = resolveAllergyName(allergy);
         // Map.of() throws on a null key, so a missing criticality skips the lookup
         String criticality = allergy.getCriticality() == null
                 ? UNKNOWN
@@ -262,6 +259,19 @@ public class MedicationTestOrdersService {
 
         return new AllergyDTO(name.trim(), orUnknown(allergy.getAllergenType()), orUnknown(allergy.getSeverity()),
                 criticality, reactions, orUnknown(allergy.getStatus()));
+    }
+
+    private String resolveAllergyName(PatientAllergies allergy) {
+        if (allergy.getAllergen() != null) {
+            return allergy.getAllergen().getName();
+        }
+        if (allergy.getAllergenName() != null && !allergy.getAllergenName().isBlank()) {
+            return allergy.getAllergenName();
+        }
+        if (allergy.getMedicationClass() != null) {
+            return allergy.getMedicationClass().getName();
+        }
+        return null;
     }
 
     private String orUnknown(String value) {
