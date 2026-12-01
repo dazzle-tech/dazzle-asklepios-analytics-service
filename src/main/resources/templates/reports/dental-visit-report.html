@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:attr="lang=${lang}, dir=${dir}">
+<head>
+  <meta charset="UTF-8"/>
+  <title th:text="${labels.title}">Dental Visit Report</title>
+  <style th:utext="${reportCss}"></style>
+</head>
+<body>
+
+<!-- 1. Cover -->
+<section class="slide cover" th:classappend="${!#strings.isEmpty(report.coverImage)} ? 'cover-image'">
+  <img class="cover-bg" th:if="${!#strings.isEmpty(report.coverImage)}" th:src="${report.coverImage}" alt=""/>
+  <div class="cover-content" th:if="${#strings.isEmpty(report.coverImage)}">
+    <img class="cover-logo" th:if="${logo != null and !#strings.isEmpty(logo)}" th:src="'data:image/png;base64,' + ${logo}" alt=""/>
+    <h1 class="cover-name" th:text="${!#strings.isEmpty(report.facilityName) ? report.facilityName : labels.title}">Clinic</h1>
+    <p class="cover-subtitle" th:text="${labels.title}">Dental Visit Report</p>
+  </div>
+  <div class="cover-meta">
+    <span th:text="${report.patientName}">Patient</span>
+    <span th:text="${report.visitDate}">2026-12-01</span>
+  </div>
+</section>
+
+<!-- 2. Patient details -->
+<section class="slide details">
+  <div class="details-main">
+    <h2 class="slide-title" th:text="${labels.patientDetails}">Patient Details</h2>
+    <div class="card details-card">
+      <dl>
+        <dt th:text="${labels.name}">Name</dt><dd th:text="${report.patientName}">—</dd>
+        <dt th:text="${labels.mrn}">MRN</dt><dd th:text="${report.mrn}">—</dd>
+        <dt th:text="${labels.dentist}">Dentist</dt><dd th:text="${report.dentist}">—</dd>
+        <dt th:text="${labels.chiefComplaint}">Chief Complaint</dt>
+        <dd th:text="${!#strings.isEmpty(report.chiefComplaint) ? report.chiefComplaint : labels.notRecorded}">—</dd>
+        <dt th:text="${labels.visitDate}">Visit Date</dt><dd th:text="${report.visitDate}">—</dd>
+        <dt th:text="${labels.dobAge}">DOB / Age</dt><dd th:text="${report.dob} + ' (' + ${report.age} + ')'">—</dd>
+        <dt th:text="${labels.gender}">Gender</dt><dd th:text="${report.gender}">—</dd>
+        <dt th:text="${labels.encounter}">Encounter No.</dt><dd th:text="${report.encounterNumber}">—</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="details-side">
+    <img th:if="${logo != null and !#strings.isEmpty(logo)}" th:src="'data:image/png;base64,' + ${logo}" alt=""/>
+    <p th:text="${report.facilityName}">Clinic</p>
+  </div>
+</section>
+
+<!-- 3. 3D scan (one page per image; skipped when none) -->
+<section class="slide image-slide" th:each="image : ${report.scanImages}">
+  <h2 class="slide-title" th:text="${labels.scan}">3D Scan</h2>
+  <div class="card image-card"><img th:src="${image.src}" alt=""/></div>
+  <p class="caption" th:text="${image.caption}"></p>
+  <footer class="slide-footer" th:text="${report.patientName} + ' · ' + ${labels.mrn} + ' ' + ${report.mrn}"></footer>
+</section>
+
+<!-- 4. X-ray (one page per image; skipped when none) -->
+<section class="slide image-slide" th:each="image : ${report.xrayImages}">
+  <h2 class="slide-title" th:text="${labels.xray}">X-Ray</h2>
+  <div class="card image-card"><img th:src="${image.src}" alt=""/></div>
+  <p class="caption" th:text="${image.caption}"></p>
+  <footer class="slide-footer" th:text="${report.patientName} + ' · ' + ${labels.mrn} + ' ' + ${report.mrn}"></footer>
+</section>
+
+<!-- 5. Diagnosis report -->
+<section class="slide diagnosis">
+  <h2 class="slide-title" th:text="${labels.diagnosis}">Diagnosis Report</h2>
+  <div class="diagnosis-grid">
+    <div class="diagnosis-text">
+      <div class="card panel panel-intra">
+        <h3 th:text="${labels.intraOral}">Intra Oral</h3>
+        <p class="pre" th:text="${!#strings.isEmpty(report.intraOral) ? report.intraOral : labels.notRecorded}"
+           th:classappend="${#strings.isEmpty(report.intraOral)} ? 'muted'">—</p>
+      </div>
+      <div class="card panel panel-extra">
+        <h3 th:text="${labels.extraOral}">Extra Oral</h3>
+        <p class="pre" th:text="${!#strings.isEmpty(report.extraOral) ? report.extraOral : labels.notRecorded}"
+           th:classappend="${#strings.isEmpty(report.extraOral)} ? 'muted'">—</p>
+      </div>
+    </div>
+    <div class="diagnosis-chart">
+      <div class="card chart-card">
+        <p class="muted" th:if="${!report.chartAvailable}" th:text="${labels.noChart}">No chart</p>
+        <th:block th:if="${report.chartAvailable}">
+          <div class="chart-sides"><span th:text="${labels.patientRight}">Patient's right</span><span th:text="${labels.patientLeft}">Patient's left</span></div>
+          <div class="arch upper">
+            <div class="tooth" th:each="tooth : ${report.upperTeeth}" th:classappend="${tooth.missing and tooth.midline} ? 'missing midline' : (${tooth.missing} ? 'missing' : (${tooth.midline} ? 'midline' : ''))">
+              <div class="tooth-art"><img th:if="${tooth.image != null}" th:src="${tooth.image}" alt=""/></div>
+              <svg class="surfaces" viewBox="0 0 40 40" th:insert="~{reports/fragments/dental-tooth-surfaces :: surfaceShapes(${tooth})}"></svg>
+              <div class="tooth-label" th:text="${tooth.label}">18</div>
+            </div>
+          </div>
+          <div class="arch-divider"></div>
+          <div class="arch lower">
+            <div class="tooth" th:each="tooth : ${report.lowerTeeth}" th:classappend="${tooth.missing and tooth.midline} ? 'missing midline' : (${tooth.missing} ? 'missing' : (${tooth.midline} ? 'midline' : ''))">
+              <div class="tooth-label" th:text="${tooth.label}">48</div>
+              <svg class="surfaces" viewBox="0 0 40 40" th:insert="~{reports/fragments/dental-tooth-surfaces :: surfaceShapes(${tooth})}"></svg>
+              <div class="tooth-art"><img th:if="${tooth.image != null}" th:src="${tooth.image}" alt=""/></div>
+            </div>
+          </div>
+          <div class="legend">
+            <span><i class="swatch condition"></i><th:block th:text="${labels.condition}">Condition</th:block></span>
+            <span><i class="swatch treatment"></i><th:block th:text="${labels.treatment}">Treatment</th:block></span>
+            <span><i class="swatch missing"></i><th:block th:text="${labels.missing}">Missing</th:block></span>
+          </div>
+        </th:block>
+      </div>
+      <div class="card findings-card" th:if="${!#lists.isEmpty(report.findings) or !#lists.isEmpty(report.diagnoses)}">
+        <div th:if="${!#lists.isEmpty(report.diagnoses)}">
+          <h4 th:text="${labels.diagnoses}">Diagnoses</h4>
+          <ul><li th:each="item : ${report.diagnoses}" th:text="${item}">K02.1</li></ul>
+        </div>
+        <div th:if="${!#lists.isEmpty(report.findings)}">
+          <h4 th:text="${labels.findings}">Charted findings</h4>
+          <ul><li th:each="item : ${report.findings}" th:text="${item}">16 · Caries</li></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="slide-footer" th:text="${report.patientName} + ' · ' + ${labels.mrn} + ' ' + ${report.mrn}"></footer>
+</section>
+
+<!-- 6. Treatments -->
+<section class="slide treatments">
+  <h2 class="slide-title" th:text="${labels.treatments}">Treatments</h2>
+  <div class="treatments-grid">
+    <div class="card panel">
+      <h3 th:text="${labels.performed}">Performed</h3>
+      <p class="muted" th:if="${#lists.isEmpty(report.performed)}" th:text="${labels.nonePerformed}">None</p>
+      <ul class="treatment-list">
+        <li th:each="line : ${report.performed}">
+          <span class="tooth-chip" th:text="${line.tooth}">16</span>
+          <div>
+            <strong th:text="${line.name}">Composite filling</strong>
+            <span class="surface" th:if="${!#strings.isEmpty(line.surface)}" th:text="${line.surface}">Occlusal</span>
+            <p class="detail" th:if="${!#strings.isEmpty(line.detail)}" th:text="${line.detail}"></p>
+          </div>
+        </li>
+      </ul>
+    </div>
+    <div class="card panel">
+      <h3 th:text="${labels.recommendations}">Recommendations</h3>
+      <p class="muted" th:if="${#lists.isEmpty(report.recommendations)}" th:text="${labels.noneRecommended}">None</p>
+      <ul class="treatment-list">
+        <li th:each="line : ${report.recommendations}">
+          <span class="tooth-chip" th:text="${line.tooth}">26</span>
+          <div>
+            <strong th:text="${line.name}">Crown</strong>
+            <span class="surface" th:if="${!#strings.isEmpty(line.surface)}" th:text="${line.surface}"></span>
+            <p class="detail" th:if="${!#strings.isEmpty(line.detail)}" th:text="${line.detail}"></p>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+  <footer class="slide-footer" th:text="${report.patientName} + ' · ' + ${labels.mrn} + ' ' + ${report.mrn}"></footer>
+</section>
+
+<!-- 7. Notes -->
+<section class="slide notes">
+  <h2 class="slide-title" th:text="${labels.notes}">Notes</h2>
+  <div class="card notes-card">
+    <p class="muted" th:if="${#lists.isEmpty(report.notes)}" th:text="${labels.noNotes}">None</p>
+    <div class="note" th:each="note : ${report.notes}">
+      <p class="pre" th:text="${note.text}">Note</p>
+      <p class="note-meta" th:text="${note.author} + (${#strings.isEmpty(note.author)} ? '' : ' · ') + ${note.date}"></p>
+    </div>
+  </div>
+  <footer class="slide-footer"
+          th:text="${report.patientName} + ' · ' + ${labels.mrn} + ' ' + ${report.mrn} + ' · ' + ${labels.generated} + ' ' + ${report.generatedAt}"></footer>
+</section>
+
+<!-- 8+. Static clinic pages (configured images) -->
+<section class="slide static-page" th:each="page : ${report.staticPages}">
+  <img th:src="${page}" alt=""/>
+</section>
+
+</body>
+</html>
