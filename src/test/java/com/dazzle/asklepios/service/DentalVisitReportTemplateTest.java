@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Renders the dental visit report template without a database. */
+/** Renders the dental visit report template (A4, procedure report style) without a database. */
 class DentalVisitReportTemplateTest {
 
     private SpringTemplateEngine templateEngine;
@@ -43,7 +43,7 @@ class DentalVisitReportTemplateTest {
         assertTrue(html.contains("Patient Details"));
         assertTrue(html.contains("Toothache upper right"));
         assertTrue(html.contains("3D Scan"));
-        assertFalse(html.contains(">X-Ray<"), "No X-ray page without X-ray images");
+        assertFalse(html.contains("X-Ray"), "No X-ray section without X-ray images");
         assertTrue(html.contains("Gingiva inflamed around 16"));
         assertTrue(html.contains("class=\"s condition\""), "Condition surface is painted");
         assertTrue(html.contains("class=\"s treatment\""), "Treatment surface is painted");
@@ -62,8 +62,7 @@ class DentalVisitReportTemplateTest {
         assertTrue(html.contains("No dental chart was recorded for this visit."));
         assertTrue(html.contains("No treatments were recorded as performed in this visit."));
         assertTrue(html.contains("No progress notes were recorded for this visit."));
-        assertFalse(html.contains("class=\"slide image-slide\""));
-        assertFalse(html.contains("class=\"slide static-page\""));
+        assertFalse(html.contains("report-image"), "No image sections without chosen images");
     }
 
     @Test

@@ -191,12 +191,6 @@ info:
   display-ribbon-on-profiles: 'dev'
 
 analytics:
-  # Dental visit report: optional cover background and static clinic pages (team, about, services,
-  # contact) printed after the visit pages. Each value is an image URL or classpath:<path>; the
-  # static pages are comma-separated. Empty prints the plain cover and no static pages.
-  dental-report:
-    cover-image: ''
-    static-pages: ''
   clientApp:
     name: 'analyticsApp'
   mail:

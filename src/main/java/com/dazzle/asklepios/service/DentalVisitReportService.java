@@ -10,7 +10,6 @@ import com.dazzle.asklepios.service.dto.DentalVisitReportView.TreatmentLineView;
 import com.dazzle.asklepios.web.rest.errors.BadRequestAlertException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -38,7 +37,7 @@ import java.util.Set;
 
 /**
  * Collects one dental visit (encounter) for the printable dental visit report: patient details,
- * selected 3D scan / X-ray images, intra/extra-oral findings and the visit's chart, performed and
+ * chosen 3D scan / X-ray images, intra/extra-oral findings and the visit's chart, performed and
  * recommended treatments, and the chart's progress notes.
  */
 @Service
@@ -71,25 +70,19 @@ public class DentalVisitReportService {
     private final ReportPdfCommonService reportPdfCommonService;
     private final ReportAttachmentImageService attachmentImageService;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final String coverImage;
-    private final String staticPages;
 
     public DentalVisitReportService(
             JdbcTemplate jdbc,
             PatientRepository patientRepository,
             ReportCommonService reportCommonService,
             ReportPdfCommonService reportPdfCommonService,
-            ReportAttachmentImageService attachmentImageService,
-            @Value("${analytics.dental-report.cover-image:}") String coverImage,
-            @Value("${analytics.dental-report.static-pages:}") String staticPages
+            ReportAttachmentImageService attachmentImageService
     ) {
         this.jdbc = jdbc;
         this.patientRepository = patientRepository;
         this.reportCommonService = reportCommonService;
         this.reportPdfCommonService = reportPdfCommonService;
         this.attachmentImageService = attachmentImageService;
-        this.coverImage = coverImage;
-        this.staticPages = staticPages;
     }
 
     public DentalVisitReportView load(
@@ -151,14 +144,6 @@ public class DentalVisitReportService {
         view.setDiagnoses(diagnoses(encounterId));
         view.setPerformed(performed(encounterId, chart, zone));
         view.setRecommendations(recommendations(patientId, chart));
-
-        view.setCoverImage(resolveImage(coverImage));
-        view.setStaticPages(Arrays.stream(staticPages == null ? new String[0] : staticPages.split(","))
-                .map(String::trim)
-                .filter(value -> !value.isEmpty())
-                .map(this::resolveImage)
-                .filter(value -> !value.isEmpty())
-                .toList());
 
         return view;
     }
@@ -598,29 +583,6 @@ public class DentalVisitReportService {
         }
         Instant value = instant(encounterDate);
         return formatDate(value != null ? value : instant(createdDate), zone, false);
-    }
-
-    private String resolveImage(String location) {
-        String value = text(location);
-        if (value.isEmpty()) {
-            return "";
-        }
-        if (!value.startsWith("classpath:")) {
-            return value;
-        }
-        String path = value.substring("classpath:".length());
-        ClassPathResource resource = new ClassPathResource(path);
-        if (!resource.exists()) {
-            return "";
-        }
-        try (InputStream input = resource.getInputStream()) {
-            String lower = path.toLowerCase(Locale.ROOT);
-            String mime = lower.endsWith(".png") ? "image/png"
-                    : lower.endsWith(".svg") ? "image/svg+xml" : "image/jpeg";
-            return "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(input.readAllBytes());
-        } catch (IOException ex) {
-            return "";
-        }
     }
 
     private String toothImage(String toothNumber) {

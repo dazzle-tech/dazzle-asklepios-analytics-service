@@ -47,11 +47,6 @@ public class DentalVisitReportView {
 
     private List<NoteView> notes = new ArrayList<>();
 
-    /** Optional configured cover background (data URI or URL); blank draws the plain cover. */
-    private String coverImage = "";
-    /** Configured static clinic pages (team, about, services, contact), printed after the visit pages. */
-    private List<String> staticPages = new ArrayList<>();
-
     @Getter
     @Setter
     public static class ImageView {
