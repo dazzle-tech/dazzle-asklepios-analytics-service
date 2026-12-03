@@ -1,0 +1,146 @@
+/* Dental visit report: loaded after procedure-report.css, which gives the A4 page, masthead, sections and tables. */
+
+.pre {
+    white-space: pre-wrap;
+}
+
+.plain-list {
+    margin: 2px 0 0;
+    padding-inline-start: 14px;
+    line-height: 1.45;
+}
+
+/* ---------- Dental chart ---------- */
+.dental-chart {
+    margin-top: 8px;
+    padding: 8px 10px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #ffffff;
+}
+
+.chart-sides {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 6.5pt;
+}
+
+.arch {
+    display: flex;
+    justify-content: center;
+}
+
+.arch-divider {
+    height: 1px;
+    margin: 2px 0;
+    background: var(--ink);
+}
+
+.tooth {
+    display: flex;
+    flex: 0 0 40px;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 2px;
+}
+
+.tooth.midline {
+    border-inline-end: 1px solid var(--ink);
+}
+
+.tooth-art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 46px;
+}
+
+.tooth-art img {
+    height: 46px;
+    max-width: 30px;
+    object-fit: contain;
+}
+
+.surfaces {
+    width: 22px;
+    height: 22px;
+    overflow: visible;
+}
+
+.surfaces .s {
+    fill: #ffffff;
+    stroke: #475569;
+    stroke-width: 1.4;
+}
+
+.surfaces .s.condition {
+    fill: #dc2626;
+}
+
+.surfaces .s.treatment {
+    fill: #16a34a;
+}
+
+.tooth-label {
+    width: 100%;
+    border: 1px solid #94a3b8;
+    color: var(--ink);
+    font-size: 7pt;
+    font-weight: 700;
+    line-height: 13px;
+    text-align: center;
+}
+
+.tooth.missing .tooth-art img,
+.tooth.missing .surfaces {
+    opacity: 0.18;
+}
+
+.tooth.missing .tooth-label {
+    color: var(--faint);
+    text-decoration: line-through;
+}
+
+.chart-legend {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 6.5pt;
+}
+
+.swatch {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 4px;
+    border: 1px solid #475569;
+    vertical-align: -1px;
+}
+
+.swatch.condition { background: #dc2626; }
+.swatch.treatment { background: #16a34a; }
+.swatch.missing { background: #ffffff; opacity: 0.4; }
+
+/* ---------- Images ---------- */
+.report-image {
+    margin: 6px 0 10px;
+    text-align: center;
+}
+
+.report-image img {
+    max-width: 100%;
+    max-height: 120mm;
+    object-fit: contain;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.report-image figcaption {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 7pt;
+}

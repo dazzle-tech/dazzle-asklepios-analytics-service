@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Five surface boxes of one tooth: top / right / bottom / left trapezoids and the centre square. -->
+<th:block th:fragment="surfaceShapes(tooth)">
+  <polygon points="0,0 40,0 28,12 12,12" th:class="${'s ' + tooth.top}"/>
+  <polygon points="40,0 40,40 28,28 28,12" th:class="${'s ' + tooth.right}"/>
+  <polygon points="0,40 12,28 28,28 40,40" th:class="${'s ' + tooth.bottom}"/>
+  <polygon points="0,0 12,12 12,28 0,40" th:class="${'s ' + tooth.left}"/>
+  <rect x="12" y="12" width="16" height="16" th:class="${'s ' + tooth.center}"/>
+</th:block>
+</body>
+</html>

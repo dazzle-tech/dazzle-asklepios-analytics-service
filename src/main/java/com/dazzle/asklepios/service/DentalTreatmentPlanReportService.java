@@ -1,11 +1,7 @@
 package com.dazzle.asklepios.service;
 
-import com.dazzle.asklepios.domain.ApLovValue;
 import com.dazzle.asklepios.domain.Patient;
-import com.dazzle.asklepios.repository.ApLovValueRepository;
 import com.dazzle.asklepios.repository.PatientRepository;
-import com.dazzle.asklepios.repository.UserRepository;
-import com.dazzle.asklepios.security.SecurityUtils;
 import com.dazzle.asklepios.service.dto.DentalTreatmentPlanReportView;
 import com.dazzle.asklepios.service.dto.DentalTreatmentPlanReportView.ChartToothView;
 import com.dazzle.asklepios.service.dto.DentalTreatmentPlanReportView.ImageView;
@@ -14,24 +10,15 @@ import com.dazzle.asklepios.service.dto.DentalTreatmentPlanReportView.SessionVie
 import com.dazzle.asklepios.web.rest.errors.BadRequestAlertException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.core.ResponseBytes;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.net.URI;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -60,12 +47,6 @@ public class DentalTreatmentPlanReportService {
     private static final DateTimeFormatter DATE_TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    private static final Set<String> MEDICAL_DOWNLOAD_ROLES = Set.of(
-            "HIS_ADMINISTRATOR",
-            "PHYSICIAN",
-            "NURSE"
-    );
-
     private static final Map<String, String> SURFACES = Map.of(
             "MESIAL", "Mesial",
             "DISTAL", "Distal",
@@ -89,42 +70,23 @@ public class DentalTreatmentPlanReportService {
 
     private final JdbcTemplate jdbc;
     private final PatientRepository patientRepository;
-    private final UserRepository userRepository;
-    private final ApLovValueRepository lovRepository;
     private final ReportCommonService reportCommonService;
     private final ReportPdfCommonService reportPdfCommonService;
+    private final ReportAttachmentImageService attachmentImageService;
     private final ObjectMapper objectMapper = new ObjectMapper();
-
-    private final String bucket;
-    private final String region;
-    private final String endpoint;
-    private final String accessKeyId;
-    private final String secretAccessKey;
 
     public DentalTreatmentPlanReportService(
             JdbcTemplate jdbc,
             PatientRepository patientRepository,
-            UserRepository userRepository,
-            ApLovValueRepository lovRepository,
             ReportCommonService reportCommonService,
             ReportPdfCommonService reportPdfCommonService,
-            @Value("${analytics.attachments.bucket:}") String bucket,
-            @Value("${analytics.attachments.region:}") String region,
-            @Value("${analytics.attachments.endpoint:}") String endpoint,
-            @Value("${analytics.attachments.accessKeyId:}") String accessKeyId,
-            @Value("${analytics.attachments.secretAccessKey:}") String secretAccessKey
+            ReportAttachmentImageService attachmentImageService
     ) {
         this.jdbc = jdbc;
         this.patientRepository = patientRepository;
-        this.userRepository = userRepository;
-        this.lovRepository = lovRepository;
         this.reportCommonService = reportCommonService;
         this.reportPdfCommonService = reportPdfCommonService;
-        this.bucket = bucket;
-        this.region = region;
-        this.endpoint = endpoint;
-        this.accessKeyId = accessKeyId;
-        this.secretAccessKey = secretAccessKey;
+        this.attachmentImageService = attachmentImageService;
     }
 
     public DentalTreatmentPlanReportView load(
@@ -502,151 +464,20 @@ public class DentalTreatmentPlanReportService {
                 .distinct()
                 .toList()) {
 
-            Map<String, Object> file = jdbc.query(
-                    """
-                    SELECT a.id, a.filename, a.mime_type, a.details, a.space_key, a.type, a.created_date,
-                           a.deleted_at, e.patient_id, e.encounter_number
-                    FROM encounter_attachments a
-                    JOIN patient_encounters e ON e.id = a.encounter_id
-                    WHERE a.id = ?
-                    """,
-                    rs -> rs.next() ? row(rs) : null,
-                    attachmentId
-            );
-
-            if (file == null || file.get("deleted_at") != null) {
-                throw new BadRequestAlertException(
-                        "Selected attachment " + attachmentId + " is not available.",
-                        ENTITY,
-                        "attachment_unavailable"
-                );
-            }
-
-            if (!patientId.equals(longValue(file.get("patient_id")))) {
-                throw new BadRequestAlertException(
-                        "Selected attachment " + attachmentId
-                                + " does not belong to this patient.",
-                        ENTITY,
-                        "attachment_forbidden"
-                );
-            }
-
-            assertDownloadAllowed(
-                    text(file.get("type")),
-                    text(file.get("filename"))
-            );
-
-            String mime = text(file.get("mime_type"));
-
-            if (!mime.startsWith("image/")) {
-                throw new BadRequestAlertException(
-                        blank(text(file.get("filename")), "A selected file")
-                                + " cannot be printed as an image.",
-                        ENTITY,
-                        "attachment_not_image"
-                );
-            }
-
-            byte[] bytes = readObject(
-                    text(file.get("space_key")),
-                    text(file.get("filename"))
-            );
+            ReportAttachmentImageService.AttachmentImage file =
+                    attachmentImageService.load(attachmentId, patientId, ENTITY);
 
             ImageView image = new ImageView();
-            image.setName(blank(text(file.get("filename")), "Image"));
-            image.setDescription(text(file.get("details")));
-            image.setEncounter(blank(text(file.get("encounter_number")), "—"));
-            image.setUploaded(formatDate(
-                    instant(file.get("created_date")),
-                    zone,
-                    true
-            ));
-            image.setSrc(
-                    "data:" + mime + ";base64,"
-                            + Base64.getEncoder().encodeToString(bytes)
-            );
+            image.setName(blank(file.filename(), "Image"));
+            image.setDescription(text(file.details()));
+            image.setEncounter(blank(file.encounterNumber(), "—"));
+            image.setUploaded(formatDate(file.uploadedAt(), zone, true));
+            image.setSrc(file.src());
 
             images.add(image);
         }
 
         return images;
-    }
-
-    private void assertDownloadAllowed(String type, String filename) {
-        if (type == null || type.isBlank()) {
-            return;
-        }
-
-        ApLovValue lov = lovRepository.findById(type).orElse(null);
-
-        if (lov == null || !"ATAC_TYP_MED".equals(lov.getValueCode())) {
-            return;
-        }
-
-        String login = SecurityUtils.getCurrentUserLogin().orElse("system");
-        String role = userRepository.findByLogin(login)
-                .map(user -> user.getJobRole())
-                .orElse("");
-
-        if (!MEDICAL_DOWNLOAD_ROLES.contains(role)) {
-            throw new BadRequestAlertException(
-                    blank(filename, "A selected file")
-                            + " cannot be included with your current permission.",
-                    ENTITY,
-                    "attachment_forbidden"
-            );
-        }
-    }
-
-    private byte[] readObject(String key, String filename) {
-        if (key == null || key.isBlank()) {
-            throw new BadRequestAlertException(
-                    blank(filename, "A selected image") + " could not be loaded.",
-                    ENTITY,
-                    "attachment_unreadable"
-            );
-        }
-
-        try {
-            if (bucket == null || bucket.isBlank()
-                    || accessKeyId == null || accessKeyId.isBlank()) {
-
-                String url = reportPdfCommonService.publicUrl(key);
-
-                try (InputStream input = URI.create(url).toURL().openStream()) {
-                    return input.readAllBytes();
-                }
-            }
-
-            try (S3Client client = S3Client.builder()
-                    .endpointOverride(URI.create(endpoint))
-                    .region(Region.of(region))
-                    .credentialsProvider(StaticCredentialsProvider.create(
-                            AwsBasicCredentials.create(
-                                    accessKeyId,
-                                    secretAccessKey
-                            )
-                    ))
-                    .build()) {
-
-                ResponseBytes<GetObjectResponse> response =
-                        client.getObjectAsBytes(
-                                GetObjectRequest.builder()
-                                        .bucket(bucket)
-                                        .key(key)
-                                        .build()
-                        );
-
-                return response.asByteArray();
-            }
-        } catch (Exception ex) {
-            throw new BadRequestAlertException(
-                    blank(filename, "A selected image")
-                            + " could not be loaded and was not included.",
-                    ENTITY,
-                    "attachment_unreadable"
-            );
-        }
     }
 
     private String toothImage(String toothNumber) {
